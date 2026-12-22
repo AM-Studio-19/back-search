@@ -424,24 +424,29 @@ function filterTimes(times, totalDuration) {
   });
 }
 
-/* 預約訊息（不附價格）。guests: [{name, phone, itemLabels:[...]}]
+/* 預約訊息（附即時試算價格，含優惠折扣後）。
+   guests: [{name, phone, itemLabels:[...], subtotal}]
    sel: {date:"yyyy-MM-dd", time:"HH:MM", location:"tainan"|"kaohsiung"} */
 function buildMessage(guests, sel) {
   const loc = sel.location === "kaohsiung" ? "高雄左營" : "台南北區";
   const when = mdLabel(sel.date) + "（週" + weekdayLabel(sel.date) + "） " + sel.time;
   if (guests.length <= 1) {
-    const g = guests[0] || { name: "", phone: "", itemLabels: [] };
+    const g = guests[0] || { name: "", phone: "", itemLabels: [], subtotal: 0 };
     return "[預約申請]\n姓名：" + (g.name || "") + "\n電話：" + (g.phone || "") +
       "\n項目：" + g.itemLabels.join("＋") +
+      "\n預估價格：" + money(g.subtotal) +
       "\n日期時間：" + when + "\n地點：" + loc;
   }
   const marks = ["【第一位】", "【第二位】", "【第三位】"];
   const blocks = guests.map(function (g, i) {
     return marks[i] + "\n姓名：" + (g.name || "") + "\n電話：" + (g.phone || "") +
-      "\n項目：" + g.itemLabels.join("＋");
+      "\n項目：" + g.itemLabels.join("＋") +
+      "\n預估價格：" + money(g.subtotal);
   });
+  const total = guests.reduce(function (s, g) { return s + (g.subtotal || 0); }, 0);
   return "[預約申請]\n" + blocks.join("\n") +
-    "\n日期時間：" + when + "\n地點：" + loc;
+    "\n日期時間：" + when + "\n地點：" + loc +
+    "\n合計：" + money(total);
 }
 
 if (typeof module !== "undefined" && module.exports) {
@@ -962,7 +967,8 @@ function currentMessage() {
   if (!totals.allHaveItem) return "";
   return buildMessage(guests.map(function (g, i) {
     return { name: g.name, phone: g.phone,
-             itemLabels: totals.perGuest[i].items.map(function (it) { return it.label; }) };
+             itemLabels: totals.perGuest[i].items.map(function (it) { return it.label; }),
+             subtotal: totals.perGuest[i].subtotal };
   }), sel);
 }
 function renderSummary() {
@@ -982,7 +988,7 @@ function renderSummary() {
   });
   const msg = currentMessage();
   html += '<label for="msg-preview">訊息內容</label>' +
-    '<textarea id="msg-preview" rows="' + (guests.length > 1 ? 9 : 6) + '" readonly>' +
+    '<textarea id="msg-preview" rows="' + (guests.length > 1 ? guests.length * 5 + 4 : 7) + '" readonly>' +
     esc(msg || "選好項目與時段後，這裡會產生預約訊息") + '</textarea>' +
     '<div class="msg-actions">' +
       '<button type="button" class="btn btn-ghost" data-act="copy-msg"' +
