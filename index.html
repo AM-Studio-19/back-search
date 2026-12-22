@@ -21,6 +21,8 @@
   header{text-align:center;margin-bottom:22px}
   header h1{font-size:21px;font-weight:600;letter-spacing:.04em;margin:0 0 4px}
   header p{margin:0;color:var(--muted);font-size:13px}
+  header .logo{display:block;width:180px;max-width:60vw;height:auto;margin:0 auto 8px}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     padding:18px 16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(180,140,120,.06)}
   h2{font-size:16px;font-weight:600;margin:0 0 12px}
@@ -169,7 +171,8 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>晨迷 AM Beauty Studio</h1>
+    <img class="logo" src="https://raw.githubusercontent.com/AM-Studio-19/am_studio_website/main/logo.svg" alt="晨迷 AM Beauty Studio">
+    <h1 class="sr-only">晨迷 AM Beauty Studio</h1>
     <p>選項目・看時段・傳訊息預約</p>
   </header>
   <main id="app"></main>
@@ -847,10 +850,10 @@ function renderCalendar() {
     '</div>';
 
   html += '<div class="cal" style="margin-top:8px">';
-  "日一二三四五六".split("").forEach(function (d) {
+  "一二三四五六日".split("").forEach(function (d) {
     html += '<div class="dow">' + d + '</div>';
   });
-  const firstDow = new Date(y, m, 1).getDay();
+  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7; // 週一開始
   const daysInMonth = new Date(y, m + 1, 0).getDate();
   const today = todayStr();
   for (let i = 0; i < firstDow; i++) html += '<div class="day empty"></div>';
@@ -1274,8 +1277,8 @@ function renderAdmin() {
   if (adminNotice) html += '<div class="ok-msg">' + esc(adminNotice) + '</div>';
 
   html += '<div class="cal">';
-  "日一二三四五六".split("").forEach(function (d) { html += '<div class="dow">' + d + '</div>'; });
-  const firstDow = new Date(y, m, 1).getDay();
+  "一二三四五六日".split("").forEach(function (d) { html += '<div class="dow">' + d + '</div>'; });
+  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7; // 週一開始
   const daysInMonth = new Date(y, m + 1, 0).getDate();
   for (let i = 0; i < firstDow; i++) html += '<div class="day empty"></div>';
   for (let d = 1; d <= daysInMonth; d++) {
