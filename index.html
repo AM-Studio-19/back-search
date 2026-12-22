@@ -399,6 +399,7 @@ function calcGuest(guest, ctx) {
   }
   if (subtotal < 0) subtotal = 0;
   return { subtotal: subtotal, duration: duration, items: items, tags: tags,
+           discounted: tags.some(function (t) { return t.applied; }),
            hasItem: items.length > 0 };
 }
 
@@ -424,29 +425,31 @@ function filterTimes(times, totalDuration) {
   });
 }
 
-/* 預約訊息（附即時試算價格，含優惠折扣後）。
-   guests: [{name, phone, itemLabels:[...], subtotal}]
+/* 預約訊息（價格直接寫在項目後，含優惠折扣後；有優惠加（優惠價）。
+   兩人同行價格分開計算，不寫合計）。
+   guests: [{name, phone, itemLabels:[...], subtotal, discounted}]
    sel: {date:"yyyy-MM-dd", time:"HH:MM", location:"tainan"|"kaohsiung"} */
 function buildMessage(guests, sel) {
   const loc = sel.location === "kaohsiung" ? "高雄左營" : "台南北區";
   const when = mdLabel(sel.date) + "（週" + weekdayLabel(sel.date) + "） " + sel.time;
+  function itemLine(g) {
+    return "\n項目：" + g.itemLabels.join("＋") + "｜$" +
+      Number(g.subtotal || 0).toLocaleString("en-US") +
+      (g.discounted ? "（優惠價）" : "");
+  }
   if (guests.length <= 1) {
     const g = guests[0] || { name: "", phone: "", itemLabels: [], subtotal: 0 };
     return "[預約申請]\n姓名：" + (g.name || "") + "\n電話：" + (g.phone || "") +
-      "\n項目：" + g.itemLabels.join("＋") +
-      "\n預估價格：" + money(g.subtotal) +
+      itemLine(g) +
       "\n日期時間：" + when + "\n地點：" + loc;
   }
   const marks = ["【第一位】", "【第二位】", "【第三位】"];
   const blocks = guests.map(function (g, i) {
     return marks[i] + "\n姓名：" + (g.name || "") + "\n電話：" + (g.phone || "") +
-      "\n項目：" + g.itemLabels.join("＋") +
-      "\n預估價格：" + money(g.subtotal);
+      itemLine(g);
   });
-  const total = guests.reduce(function (s, g) { return s + (g.subtotal || 0); }, 0);
   return "[預約申請]\n" + blocks.join("\n") +
-    "\n日期時間：" + when + "\n地點：" + loc +
-    "\n合計：" + money(total);
+    "\n日期時間：" + when + "\n地點：" + loc;
 }
 
 if (typeof module !== "undefined" && module.exports) {
@@ -972,7 +975,8 @@ function currentMessage() {
   return buildMessage(guests.map(function (g, i) {
     return { name: g.name, phone: g.phone,
              itemLabels: totals.perGuest[i].items.map(function (it) { return it.label; }),
-             subtotal: totals.perGuest[i].subtotal };
+             subtotal: totals.perGuest[i].subtotal,
+             discounted: totals.perGuest[i].discounted };
   }), sel);
 }
 function renderSummary() {
