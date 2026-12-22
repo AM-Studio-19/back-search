@@ -1,382 +1,1431 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>舊客補色查詢 | AM Studio</title>
-    
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = { corePlugins: { preflight: false } }
-    </script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>晨迷 AM Beauty Studio｜預約</title>
+<style>
+  :root{
+    --bg:#fbf6f0; --card:#fffdfb; --ink:#5a4a44; --muted:#a08b82;
+    --pink:#e8a2b8; --pink-deep:#c96f8e; --pink-soft:#fdeef2; --pink-line:#f3d3dd;
+    --tea:#f3e7d8; --tea-deep:#b08d63;
+    --green-bg:#e7f0e4; --green-ink:#5f7d63;
+    --line:#f0e2d8; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html{overflow-anchor:auto}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    font-size:15px;line-height:1.55;-webkit-text-size-adjust:100%}
+  .wrap{max-width:560px;margin:0 auto;padding:28px 16px 48px}
+  header{text-align:center;margin-bottom:22px}
+  header h1{font-size:21px;font-weight:600;letter-spacing:.04em;margin:0 0 4px}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(180,140,120,.06)}
+  h2{font-size:16px;font-weight:600;margin:0 0 12px}
+  h3{font-size:14px;font-weight:600;margin:16px 0 8px}
+  h3:first-child{margin-top:0}
+  .muted{color:var(--muted);font-size:13px}
+  .small{font-size:12.5px}
+  button{font:inherit;cursor:pointer;color:inherit;background:none;border:none;padding:0}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+  input[type="text"],input[type="tel"],input[type="password"],input[type="time"],textarea{
+    font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+    background:#fff;color:var(--ink)}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    padding:11px 18px;border-radius:999px;background:var(--pink);color:#fff;font-weight:600;font-size:15px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-ghost{background:#fff;border:1px solid var(--pink-line);color:var(--pink-deep)}
+  .btn-block{width:100%}
+  .btn-sm{padding:7px 14px;font-size:13.5px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .grow{flex:1}
 
-    <style>
-        /* --- 品牌色調（奶油 x 淡粉）--- */
-        :root {
-            --primary: #F3E1CB;      /* 奶油杏 */
-            --primary-dark: #E8CBA3; /* 深奶茶杏 */
-            --secondary: #F5D3D7;    /* 淡粉 */
-            --secondary-dark: #E7A9B1; /* 深玫瑰粉，按鈕/強調用 */
-            --text: #6B5548;         /* 溫暖咖啡棕字 */
-            --text-light: #A5907F;
-            --bg-color: #FFF9F1;     /* 奶油白底 */
-            --card-shadow: 0 10px 30px -10px rgba(231, 169, 177, 0.35);
-        }
+  /* 身分選擇 */
+  .identity{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .identity button{background:var(--card);border:1.5px solid var(--pink-line);border-radius:var(--radius);
+    padding:26px 10px;text-align:center;box-shadow:0 2px 10px rgba(180,140,120,.06)}
+  .identity .big{font-size:18px;font-weight:600;display:block}
+  .identity .sub{display:block;color:var(--muted);font-size:13px;margin-top:5px}
 
-        /* 全域設定 */
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* 客人步驟卡 */
+  .guest-card{padding:0;overflow:hidden}
+  .guest-head{width:100%;display:flex;align-items:center;gap:8px;text-align:left;padding:15px 16px}
+  .guest-head .who{font-weight:600}
+  .guest-head .sum{color:var(--muted);font-size:13px;flex:1;min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .guest-head .amt{font-weight:600;color:var(--pink-deep);white-space:nowrap}
+  .guest-body{padding:2px 16px 16px;border-top:1px solid var(--line)}
+  .step-tag{display:inline-block;background:var(--pink-soft);color:var(--pink-deep);
+    border-radius:999px;padding:1px 10px;font-size:12.5px;font-weight:600;margin-right:6px}
+  .opts{display:grid;gap:8px}
+  .opts.two{grid-template-columns:1fr 1fr}
+  .opt{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;
+    border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;background:#fff;width:100%}
+  .opt[aria-pressed="true"]{border-color:var(--pink-deep);background:var(--pink-soft)}
+  .opt .price{font-weight:600;white-space:nowrap}
+  .opt .note{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+  .group-label{font-size:13px;color:var(--muted);margin:10px 0 6px}
+  .toggle-line{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;
+    text-align:left;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;background:#fff}
+  .toggle-line[aria-pressed="true"]{border-color:var(--green-ink);background:var(--green-bg)}
+  .tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;white-space:nowrap}
+  .tag-on{background:var(--green-bg);color:var(--green-ink)}
+  .tag-off{background:#f4ece5;color:var(--muted)}
+  .tag-pink{background:var(--pink-soft);color:var(--pink-deep)}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .card-foot{display:flex;justify-content:space-between;align-items:baseline;
+    border-top:1px dashed var(--line);margin-top:16px;padding-top:12px}
+  .card-foot .amt{font-size:18px;font-weight:600;color:var(--pink-deep)}
+  .link-btn{color:var(--pink-deep);font-size:13.5px;text-decoration:underline;text-underline-offset:3px}
+  .remove-btn{color:var(--muted);font-size:13px;white-space:nowrap}
 
-        body {
-            background-color: var(--bg-color);
-            background-image: url('bg.jpg');
-            background-size: cover;
-            background-attachment: fixed;
-            color: var(--text);
-            font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            font-size: 16px;
-            line-height: 1.6;
-            margin: 0; padding: 0;
-            padding-bottom: 100px;
-            -webkit-font-smoothing: antialiased;
-            text-rendering: optimizeLegibility;
-            min-height: 100vh;
-        }
+  /* 舊客查詢 */
+  .search-row{display:flex;gap:8px}
+  .search-row input{flex:1}
+  .pills{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
+  .pill{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:14px}
+  .pill[aria-pressed="true"]{border-color:var(--pink-deep);background:var(--pink-soft);font-weight:600}
+  .ladder{display:flex;gap:5px;margin-top:8px}
+  .ladder button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:9px;
+    padding:6px 2px;font-size:13px;text-align:center;color:var(--muted)}
+  .ladder button.current{border-color:var(--pink-deep);background:var(--pink-soft);
+    color:var(--pink-deep);font-weight:600}
+  .ladder-panel{background:var(--pink-soft);border-radius:10px;padding:9px 12px;font-size:13px;margin-top:8px}
+  .future-line{font-size:13px;color:var(--muted);margin-top:6px}
+  .reminder{background:#fdf3e3;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:8px}
 
-        h1, h2, h3 { line-height: 1.4; }
+  /* 月曆 */
+  .total-bar{position:sticky;top:8px;z-index:5;background:var(--card);border:1px solid var(--pink-line);
+    border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:baseline;
+    gap:8px;margin-bottom:12px;box-shadow:0 3px 12px rgba(180,140,120,.10)}
+  .total-bar .amt{font-size:19px;font-weight:600;color:var(--pink-deep);white-space:nowrap}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .cal-head .month{font-weight:600;font-size:15.5px}
+  .nav-btn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:16px}
+  .nav-btn:disabled{opacity:.35;cursor:not-allowed}
+  .seg{display:inline-flex;background:#f4ece5;border-radius:999px;padding:3px}
+  .seg button{border-radius:999px;padding:5px 14px;font-size:13.5px;color:var(--muted)}
+  .seg button[aria-pressed="true"]{background:#fff;color:var(--pink-deep);font-weight:600;
+    box-shadow:0 1px 4px rgba(180,140,120,.18)}
+  .legend{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin:8px 0}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal .dow{text-align:center;font-size:12px;color:var(--muted);padding:2px 0}
+  .day{min-height:64px;border-radius:10px;padding:4px 3px;text-align:center;font-size:13px;
+    border:2px solid transparent;background:#faf3ec;color:var(--muted);position:relative;width:100%}
+  .day .dnum{font-weight:600;color:var(--ink);font-size:13.5px}
+  .day.tainan{background:var(--pink-soft)}
+  .day.kaohsiung{background:var(--tea)}
+  .day.empty{background:transparent}
+  .day.past{opacity:.4}
+  .day.selected{border-color:var(--pink-deep)}
+  .day .loc{font-size:10.5px;line-height:1.2}
+  .day.tainan .loc{color:var(--pink-deep)}
+  .day.kaohsiung .loc{color:var(--tea-deep)}
+  .day .mini-price{font-size:10.5px;color:var(--green-ink);font-weight:600;line-height:1.25}
+  .day .cell-price{font-size:12.5px;font-weight:600;color:var(--ink);margin-top:3px}
+  .time-btn{display:block;width:100%;margin-top:3px;background:rgba(255,255,255,.75);
+    border:1px solid rgba(201,111,142,.25);border-radius:7px;padding:2px 0;font-size:12px;color:var(--ink)}
+  .time-btn[aria-pressed="true"]{background:var(--pink-deep);color:#fff;border-color:var(--pink-deep);font-weight:600}
+  .expand-panel{margin-top:12px;background:#fdf8f3;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .time-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .time-chip{border:1.5px solid var(--pink-line);background:#fff;border-radius:999px;padding:7px 16px;font-size:14px}
+  .time-chip[aria-pressed="true"]{background:var(--pink-deep);border-color:var(--pink-deep);color:#fff;font-weight:600}
 
-        /* --- 頂部 Header --- */
-        .header-section {
-            background: linear-gradient(135deg, var(--secondary) 0%, var(--primary) 100%);
-            color: var(--text);
-            padding: 40px 20px 60px 20px;
-            text-align: center;
-            border-radius: 0 0 40px 40px;
-            position: relative;
-            box-shadow: 0 10px 25px rgba(231, 169, 177, 0.3);
-            margin-bottom: -40px;
-        }
-        
-        .header-logo { font-size: 1.6rem; font-weight: 800; letter-spacing: 1.5px; margin: 0; line-height: 1.3; }
-        .header-sub { font-size: 0.95rem; opacity: 0.85; margin-top: 6px; font-weight: 500; letter-spacing: 0.5px; }
+  /* 預約訊息 */
+  .field{margin-bottom:10px}
+  .fields2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  textarea{resize:none;background:#fdf8f3;font-size:14px}
+  .msg-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .msg-actions a{text-decoration:none}
 
-        .container { max-width: 600px; margin: 0 auto; padding: 0 20px; position: relative; z-index: 10; }
-
-        /* --- 查詢結果卡片 --- */
-        .result-container { margin-top: 30px; }
-        .result-card {
-            background: white; border-radius: 20px; padding: 28px 25px;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.06); margin-bottom: 22px;
-            border: 1px solid rgba(0,0,0,0.02); animation: slideUp 0.5s ease;
-        }
-        .result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; border-bottom: 1px solid #f0f0f0; padding-bottom: 16px; }
-        .result-name { font-size: 1.35rem; font-weight: 700; color: var(--text); line-height: 1.4; }
-
-        .info-badges { display: flex; gap: 12px; margin-bottom: 22px; }
-        .info-badge { flex: 1; background: var(--bg-color); padding: 14px 10px; border-radius: 12px; text-align: center; border: 1px solid #F2E4D8; }
-        .info-label { display: block; font-size: 0.82rem; color: #8A8A8A; margin-bottom: 5px; }
-        .info-value { display: block; font-size: 1.1rem; font-weight: 700; color: var(--text); line-height: 1.4; }
-        .info-value.highlight { color: #C17E86; }
-
-        /* 價格顯示 */
-        .price-box {
-            margin-top: 16px; padding: 16px; border-radius: 15px;
-            display: flex; justify-content: space-between; align-items: center; gap: 12px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
-        }
-        .price-box p { font-variant-numeric: tabular-nums; }
-
-        /* 展開收合 */
-        .collapsible-content { transition: all 0.4s; max-height: 0; overflow: hidden; opacity: 0; }
-        .collapsible-content.expanded { max-height: 1000px; opacity: 1; }
-        
-        /* 訊息提示 */
-        .msg-box { margin-top: 20px; padding: 15px; border-radius: 12px; font-size: 1rem; line-height: 1.6; font-weight: bold; display: none; text-align: center; }
-        .msg-error { background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; }
-        .msg-success { background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; }
-
-
-        /* 備註標籤樣式 */
-        .range-label {
-            display: inline-block; font-size: 0.8rem; background-color: var(--primary-dark);
-            color: var(--text); padding: 3px 9px; border-radius: 4px; margin-bottom: 5px; font-weight: bold;
-        }
-        .range-label.free { background-color: var(--secondary); color: var(--text); }
-
-        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-
-    </style>
+  /* 店主管理 */
+  .admin-entry{text-align:center;margin-top:26px}
+  .admin-entry button{color:var(--muted);font-size:12.5px}
+  .admin .day{min-height:52px;cursor:pointer}
+  .admin .day.closed{background:#efe9e4}
+  .admin .day.bulk-on{border-color:var(--pink-deep)}
+  .admin .day .check{position:absolute;top:2px;right:5px;color:var(--pink-deep);font-weight:700;font-size:13px}
+  .admin .day .times-mini{font-size:10px;line-height:1.35;color:var(--muted)}
+  .check-line{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:14.5px;color:var(--ink)}
+  .check-line input{width:18px;height:18px;accent-color:var(--pink-deep)}
+  .slot-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .slot-row input[type="time"]{flex:1}
+  .slot-row .gone{color:var(--muted);text-decoration:line-through}
+  .err{color:#b5524d;font-size:13.5px;margin-top:8px}
+  .ok-msg{color:var(--green-ink);font-size:13.5px;margin-top:8px}
+  .date-list{font-size:13.5px;line-height:1.9;word-break:break-all}
+  @media (max-width:380px){ .fields2{grid-template-columns:1fr} .day{min-height:58px} }
+</style>
 </head>
 <body>
+<div class="wrap">
+  <header>
+    <h1>晨迷 AM Beauty Studio</h1>
+    <p>選項目・看時段・傳訊息預約</p>
+  </header>
+  <main id="app"></main>
+  <section id="calendar-section"></section>
+  <section id="summary-section"></section>
+  <div class="admin-entry"><button type="button" id="admin-toggle">店主管理</button></div>
+  <section id="admin-section"></section>
+</div>
 
-    <!-- Header -->
-    <div class="header-section">
-        <h1 class="header-logo">AM Studio</h1>
-        <div class="header-sub">補色查詢系統</div>
-    </div>
+<script>
+"use strict";
+/* ============================================================
+   常數區（更換後端或時長只改這裡）
+   ============================================================ */
+/* === PURE-LOGIC-START ===（以下至 PURE-LOGIC-END 為可測純函數，不碰 DOM；
+   測試方式：抽出此區段在 Node 執行，module.exports 會匯出函數） */
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyynSPWcvBcpXpuUiKYgZTHroqDwa0gEJx9jQpxmiI4_1fdT2O4qYEG9ijfg_l3kikq6w/exec";
+const LINE_URL = "https://lin.ee/a9VfkYl";
 
-    <div class="container">
- <!-- 搜尋卡片區塊 -->
-    <div class="bg-white p-6 rounded-2xl shadow-xl shadow-[#F5D3D7]/50 mb-8 border border-white">
-      <h2 class="text-2xl font-bold text-center leading-snug mb-2 text-[#6B5548]">補色查詢</h2>
-      <p class="text-center text-gray-500 text-[0.95rem] leading-relaxed mb-6">輸入姓名或電話號碼查詢您目前的補色價格</p>
+/* 服務時長（分鐘）— 待店主確認 */
+const CONFIG = {
+  duration: {
+    newBrow: 90,      // 新客無痂霧眉
+    newGirlLip: 90,   // 新客少女霧唇
+    newDarkLip: 120,  // 新客烏唇霧唇（待店主確認）
+    touchupBrow: 60,  // 霧眉補色
+    touchupLip: 60,   // 霧唇補色
+    addBrow: 90, addGirlLip: 90, addDarkLip: 120 // 加作比照新作時長
+  },
+  closeTime: "21:30",
+  defaultTimes: ["11:00", "13:00", "15:00", "17:00", "18:30"],
+  slotsDays: 90
+};
 
-      <div class="relative">
-        <input type="text" id="queryInput" placeholder="例如：林小美 或 0912345678"
-               class="w-full p-4 pl-5 rounded-xl bg-[#FFF9F1] border border-[#F2E4D8] text-lg leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#E7A9B1] focus:bg-white transition-all placeholder-gray-500"
-               onkeydown="if(event.key === 'Enter') searchRecord()">
-      </div>
+const PRICES = {
+  newBrow: 4800, newGirlLip: 5200, newDarkLip: 6500,
+  identityDiscount: 200,   // 優惠身份 / 兩人同行（每位新客，同一位只折一次）
+  browLipDiscount: 600,    // 眉唇同做（不與優惠身份/兩人同行疊加）
+  birthdayDiscount: 100,   // 舊客當月壽星
+  addOn: { brow: 4500, girl: 4900, dark: 6200 },        // 舊客加作（同時勾補色）
+  addOnOriginal: { brow: 4800, girl: 5200, dark: 6500 },// 未勾補色原價
+  ladderBrow: [1000, 1500, 2500, 3000],
+  ladderLip: [1200, 2500, 3500]
+};
 
-  <!-- 立即查詢按鈕 (奶油 x 淡粉) -->
-      <button onclick="searchRecord()" id="searchButton"
-              class="w-full mt-4 p-3.5 bg-gradient-to-r from-[#CB7481] to-[#B85868] hover:from-[#C06674] hover:to-[#A94A5A] text-white font-bold rounded-xl text-lg shadow-lg shadow-[#F5D3D7]/60 transition-all transform active:scale-95 flex justify-center items-center">
-        <span>立即查詢</span>
-        <svg id="loadingIndicator" class="hidden animate-spin h-5 w-5 text-white ml-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
-      </button>
+function displayName(name) {
+  return String(name || "").split("（")[0].split("(")[0].trim();
+}
+function money(n) { return "NT$" + Number(n || 0).toLocaleString("en-US"); }
+function pad2(n) { return String(n).padStart(2, "0"); }
+function toDateStr(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function todayStr() { return toDateStr(new Date()); }
+function parseDateStr(s) {
+  const m = String(s || "").match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
+  if (!m) return "";
+  return m[1] + "-" + pad2(+m[2]) + "-" + pad2(+m[3]);
+}
+function addDays(dateStr, n) {
+  const p = dateStr.split("-").map(Number);
+  const d = new Date(p[0], p[1] - 1, p[2] + n);
+  return toDateStr(d);
+}
+function mdLabel(dateStr) {
+  const p = String(dateStr).split("-");
+  return (+p[1]) + "/" + (+p[2]);
+}
+function weekdayLabel(dateStr) {
+  const p = String(dateStr).split("-").map(Number);
+  return "日一二三四五六"[new Date(p[0], p[1] - 1, p[2]).getDay()];
+}
+function timeToMin(t) {
+  const p = String(t).split(":").map(Number);
+  return p[0] * 60 + (p[1] || 0);
+}
 
-     <!-- 查看補色價目表按鈕 (奶油灰系，協調淡粉) -->
-      <button onclick="openImageModal()"
-              class="w-full mt-3 p-3 border-2 border-[#F2E4D8] text-[#8A7566] font-bold rounded-xl hover:bg-[#FFF9F1] hover:text-[#6B5548] hover:border-[#E8CBA3] transition-all flex justify-center items-center gap-2">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-        查看補色價目表
-      </button>
-
-      <div id="messageArea" class="hidden mt-4 text-center p-3 rounded-xl text-sm font-medium animate-pulse"></div>
-    </div>
-
-        <!-- 結果顯示區 -->
-        <div id="resultsArea" class="result-container"></div>
-    </div>
-
-    
-
-    <!-- JavaScript 邏輯 -->
-    <script>
-        const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyynSPWcvBcpXpuUiKYgZTHroqDwa0gEJx9jQpxmiI4_1fdT2O4qYEG9ijfg_l3kikq6w/exec"; 
-
-        function searchRecord() {
-            let q = document.getElementById('queryInput').value.trim();
-            if(!q) return showMessage('error', '請輸入姓名或電話');
-            
-            // 手機號去0
-            if (/^0\d+/.test(q)) q = q.substring(1);
-
-            const btn = document.getElementById('searchButton');
-            const area = document.getElementById('resultsArea');
-            
-            btn.textContent = '資料查詢中...'; btn.disabled = true; 
-            area.innerHTML = '';
-            document.getElementById('messageArea').style.display = 'none';
-
-            fetch(`${GAS_API_URL}?q=${encodeURIComponent(q)}`)
-                .then(response => response.text())
-                .then(text => {
-                    // GAS 權限未開放時會回傳 Google 登入頁 (HTML) 而不是 JSON
-                    let res;
-                    try { res = JSON.parse(text); }
-                    catch (e) { throw new Error('API 未回傳 JSON（請確認 Apps Script 部署的存取權為「所有人」並已部署新版本）'); }
-                    // GAS 端發生錯誤（例如找不到 record 分頁）
-                    if (res.error || res.status === 'error') {
-                        throw new Error(res.error || res.message || 'Apps Script 執行錯誤');
-                    }
-                    return res;
-                })
-                .then(res => {
-                    if (res.data && res.data.length > 0) {
-                        // 1. 排序 (日期新到舊)
-                        const sortedData = res.data.sort((a, b) => new Date(b.lastDate) - new Date(a.lastDate));
-                        // 2. 過濾重複
-                        const uniqueData = [];
-                        const seenServices = new Set(); 
-                        sortedData.forEach(item => {
-                            const key = `${item.name}_${item.service}`;
-                            if (!seenServices.has(key)) {
-                                uniqueData.push(item);
-                                seenServices.add(key);
-                            }
-                        });
-
-                        if(uniqueData.length > 0) {
-                            showMessage('success', `🎉 查詢成功！找到 ${uniqueData.length} 筆資料`);
-                            area.innerHTML = uniqueData.map((r, i) => createCard(r, i)).join('');
-                        } else {
-                            showMessage('error', '查無相關資料');
-                        }
-                    } else {
-                        showMessage('error', '查無資料，請確認輸入是否正確 (或是嘗試用姓名查詢)');
-                    }
-                })
-                .catch(err => {
-                    console.error(err);
-                    const detail = err && err.message && err.message !== 'Failed to fetch' ? `（${err.message}）` : '';
-                    showMessage('error', `系統連線失敗，請稍後再試${detail}`);
-                })
-                .finally(() => {
-                    btn.textContent = '立即查詢'; 
-                    btn.disabled = false;
-                });
-        }
-
-        function showMessage(type, text) {
-            const el = document.getElementById('messageArea');
-            el.textContent = text;
-            el.className = `msg-box ${type === 'error' ? 'msg-error' : 'msg-success'}`;
-            el.style.display = 'block';
-        }
-
-     function createCard(r, i) { 
-            const cid = `card-${i}`; 
-            
-            // ✨ 標籤邏輯更新 ✨
-            let labels = [];
-            const ranges = r.touchUpRanges || [];
-            
-            if (r.service.includes('眉')) {
-                // 霧眉：固定4階
-                labels = ['半年內', '6-8個月', '8-12個月', '一年以上'];
-            } else if (r.service.includes('唇')) {
-                // 霧唇：判斷第一階是否為免費
-                if (ranges.length > 0 && ranges[0].price === 0) {
-                    // 首次客 (有贈送)
-                    labels = ['(贈)免費補色', '半年內', '一年內', '一年以上'];
-                } else {
-                    // 非首次 (直接從半年開始)
-                    labels = ['半年內', '一年內', '一年以上'];
-                }
-            } else {
-                labels = ['第一階', '第二階', '第三階', '第四階'];
-            }
-
-            const rangesHtml = ranges.map((t, idx) => {
-                const labelText = labels[idx] || '';
-                const isFree = t.price === 0;
-                const labelHtml = labelText ? `<span class="range-label ${isFree ? 'free' : ''}">${labelText}</span>` : '';
-
-                return `
-                <div class="flex justify-between items-center py-3.5 border-b border-gray-100 text-[0.95rem] last:border-0">
-                    <div class="flex flex-col gap-0.5">
-                        ${labelHtml}
-                        <span class="text-gray-600 leading-relaxed">${t.dateRange}</span>
-                    </div>
-                    <span class="font-bold text-gray-800 text-base tabular-nums">
-                        ${t.price === 0 ? '免費' : '$' + t.price}
-                    </span>
-                </div>`;
-            }).join('');
-
-            const priceDateText = (r.currentPriceInfo && r.currentPriceInfo.dateRange || '').replace(/【.*?】/g, '').trim();
-            let matchedIdx = ranges.findIndex(t => t.dateRange === priceDateText);
-            if (matchedIdx === -1 && r.currentPriceInfo) {
-                matchedIdx = ranges.findIndex(t => t.price === r.currentPriceInfo.price);
-            }
-            const currentTierLabel = matchedIdx > -1 ? (labels[matchedIdx] || '') : '';
-
-            return `
-            <div class="result-card">
-                <div class="result-header">
-                    <div class="flex items-baseline gap-2 flex-wrap">
-                        <span class="result-name">${r.name}</span>
-                        ${r.phone ? `<span class="text-gray-500 text-sm">(${maskPhoneNumber(r.phone)})</span>` : ''}
-                    </div>
-                </div>
-
-                <div class="info-badges">
-                    <div class="info-badge">
-                        <span class="info-label">上次項目</span>
-                        <span class="info-value highlight">${r.service}</span>
-                    </div>
-                    <div class="info-badge">
-                        <span class="info-label">上次日期</span>
-                        <span class="info-value">${r.lastDate||'-'}</span>
-                    </div>
-                </div>
-
-                ${r.specialReminder ?
-                    `<div class="bg-[#FDF3E7] text-[#9C7A3C] p-3.5 rounded-xl text-[0.95rem] leading-relaxed mb-4 font-medium flex items-start gap-2">
-                        <span>💡</span><span>${r.specialReminder}</span>
-                     </div>` : ''
-                }
-
-                ${getPriceCardHtml(r.currentPriceInfo, r.eyebrowDiscountDate && !checkIsExpired(r.eyebrowDiscountDate), currentTierLabel)}
-
-                <div style="margin-top:20px;">
-                    <button onclick="toggleCollapse('${cid}', this)"
-                            style="width:100%; padding:13px; background:#FFF9F1; color:#8A7566; border:none; border-radius:12px; font-size:0.95rem; font-weight:600; cursor:pointer; transition:0.2s;">
-                        查看補色區間價格 ▼
-                    </button>
-                    <div id="${cid}" class="collapsible-content bg-[#FFF9F1] px-4 mt-2 rounded-xl">
-                        <div class="py-3">${rangesHtml}</div>
-                    </div>
-                </div>
-            </div>`;
-        }
-
-        function getPriceCardHtml(info, useOrange, tierLabel) {
-            if (!info) return '';
-            let p = info.price===0 ? '免費' : (info.price ? `NT$ ${info.price}` : '洽詢');
-            let bg = info.price===0 ? 'bg-emerald-600' : (useOrange ? 'bg-[#B8853A]' : 'bg-[#B85868]');
-            let theme = info.price===0 ? 'bg-emerald-50 border-emerald-200' : (useOrange ? 'bg-[#FDF3E7] border-[#E8CBA3]' : 'bg-[#FDF0F1] border-[#F5D3D7]');
-            const dateText = (info.dateRange || '').replace(/【.*?】/g, '').trim();
-            const titleText = tierLabel ? (tierLabel.endsWith('補色') ? tierLabel : `${tierLabel}補色`) : (dateText || '目前補色');
-
-            return `
-            <div class="price-box border ${theme}">
-                <div>
-                    <h3 class="text-xs font-bold tracking-wide text-gray-500 mb-1.5">目前補色價格</h3>
-                    <p class="text-xl font-bold text-gray-800 leading-snug">${titleText}</p>
-                    ${tierLabel && dateText ? `<p class="text-xs text-gray-500 mt-1">${dateText}</p>` : ''}
-                </div>
-                <span class="shrink-0 px-4 py-2 text-white text-xl font-bold rounded-xl ${bg} shadow-md tabular-nums">${p}</span>
-            </div>`;
-        }
-
-        function checkIsExpired(d) { if(!d)return false; return new Date() > new Date(d); }
-        function maskPhoneNumber(p) { if(!p)return''; let s=String(p).replace(/'/g,'').trim(); return s.length<3?s:'末三碼'+s.slice(-3); }
-        function toggleCollapse(id, btn) { 
-            const el = document.getElementById(id); 
-            el.classList.toggle('expanded'); 
-            btn.textContent = el.classList.contains('expanded') ? '收起完整價目表 ▲' : '查看完整價目表 ▼'; 
-            btn.style.background = el.classList.contains('expanded') ? '#F2E4D8' : '#FFF9F1';
-        }
-        // --- 價目表彈窗控制 ---
-  function openImageModal() {
-    const modal = document.getElementById('imageModal');
-    modal.classList.remove('hidden');
-    document.body.style.overflow = 'hidden'; // 防止背景滾動
-  }
-
-  function closeImageModal() {
-    const modal = document.getElementById('imageModal');
-    modal.classList.add('hidden');
-    document.body.style.overflow = ''; // 恢復背景滾動
-  }
-  
-  // 按下 ESC 鍵也可以關閉
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') closeImageModal();
+/* 解析 touchUpRanges：dateRange 可能為「yyyy/MM/dd ~ yyyy/MM/dd」或只含截止日。
+   回傳 [{start:"yyyy-MM-dd"|"", end:"yyyy-MM-dd"|"", price, raw}] */
+function normalizeRanges(record) {
+  const ranges = (record && record.touchUpRanges) || [];
+  let prevEnd = "";
+  return ranges.map(function (r) {
+    const found = String(r.dateRange || "").match(/\d{4}[/-]\d{1,2}[/-]\d{1,2}/g) || [];
+    let start = "", end = "";
+    if (found.length >= 2) { start = parseDateStr(found[0]); end = parseDateStr(found[1]); }
+    else if (found.length === 1) {
+      end = parseDateStr(found[0]);
+      start = prevEnd ? addDays(prevEnd, 1) : "";
+    }
+    if (end) prevEnd = end;
+    return { start: start, end: end, price: Number(r.price), raw: String(r.dateRange || "") };
   });
-    </script>
-    <!-- 價目表彈跳視窗 (Modal) -->
-  <div id="imageModal" class="fixed inset-0 z-[100] hidden" role="dialog" aria-modal="true">
-    <!-- 黑色背景遮罩 (點擊背景也可關閉) -->
-    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity" onclick="closeImageModal()"></div>
-    
-    <!-- 圖片容器 -->
-    <div class="relative z-10 flex items-center justify-center min-h-screen p-4">
-      <div class="relative bg-white rounded-lg shadow-2xl max-w-4xl w-full overflow-hidden animate-enter">
-        <!-- 關閉按鈕 -->
-        <button onclick="closeImageModal()" class="absolute top-2 right-2 z-20 bg-black/50 text-white p-2 rounded-full hover:bg-black/70 transition-colors">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-        </button>
-        
-        <!-- 你的價目表圖片 -->
-        <img src="https://i.postimg.cc/fR4VQ9Hh/jia-mu-biao-(2).jpg" 
-             alt="完整價目表" class="w-full h-auto max-h-[85vh] object-contain mx-auto">
-      </div>
-    </div>
-  </div>
+}
+
+/* 依預約日期算補色價；無日期用目前價。含免費補色（price 0 / customFreeDate） */
+function priceForRecord(record, dateStr) {
+  if (!record) return 0;
+  const free = parseDateStr(record.customFreeDate || "");
+  if (free && dateStr && dateStr <= free) return 0;
+  const ranges = normalizeRanges(record);
+  if (dateStr && ranges.length) {
+    for (let i = 0; i < ranges.length; i++) {
+      const r = ranges[i];
+      if ((!r.start || dateStr >= r.start) && (!r.end || dateStr <= r.end)) return r.price;
+    }
+    if (ranges[0].start && dateStr < ranges[0].start) {
+      return record.currentPriceInfo && record.currentPriceInfo.price != null
+        ? Number(record.currentPriceInfo.price) : ranges[0].price;
+    }
+    return ranges[ranges.length - 1].price;
+  }
+  if (record.currentPriceInfo && record.currentPriceInfo.price != null)
+    return Number(record.currentPriceInfo.price);
+  const today = todayStr();
+  for (let i = 0; i < ranges.length; i++) {
+    const r = ranges[i];
+    if ((!r.start || today >= r.start) && (!r.end || today <= r.end)) return r.price;
+  }
+  return ranges.length ? ranges[0].price : 0;
+}
+
+/* 目前區間 index（以今天判斷，找不到以目前價比對） */
+function currentRangeIndex(record) {
+  const ranges = normalizeRanges(record);
+  const today = todayStr();
+  for (let i = 0; i < ranges.length; i++) {
+    const r = ranges[i];
+    if ((!r.start || today >= r.start) && (!r.end || today <= r.end)) return i;
+  }
+  const cur = record && record.currentPriceInfo ? Number(record.currentPriceInfo.price) : null;
+  if (cur != null) {
+    const idx = ranges.findIndex(function (r) { return r.price === cur; });
+    if (idx >= 0) return idx;
+  }
+  return -1;
+}
+
+/* 單一客人計算。guest 形狀：
+   新客 {type:"new", brow:bool, lip:""|"girl"|"dark", discountIdentity:bool}
+   舊客 {type:"old", recordBrow, recordLip, selBrow, selLip, birthday, addOn:""|"brow"|"girl"|"dark"}
+   ctx {guestCount, dateStr} */
+function calcGuest(guest, ctx) {
+  ctx = ctx || {};
+  const guestCount = ctx.guestCount || 1;
+  const items = [], tags = [];
+  let subtotal = 0, duration = 0;
+  if (guest.type === "new") {
+    if (guest.brow) {
+      items.push({ label: "無痂霧眉", price: PRICES.newBrow });
+      subtotal += PRICES.newBrow; duration += CONFIG.duration.newBrow;
+    }
+    if (guest.lip === "girl") {
+      items.push({ label: "少女霧唇", price: PRICES.newGirlLip });
+      subtotal += PRICES.newGirlLip; duration += CONFIG.duration.newGirlLip;
+    }
+    if (guest.lip === "dark") {
+      items.push({ label: "烏唇霧唇", price: PRICES.newDarkLip });
+      subtotal += PRICES.newDarkLip; duration += CONFIG.duration.newDarkLip;
+    }
+    const browLip = !!(guest.brow && guest.lip);
+    if (browLip) {
+      subtotal -= PRICES.browLipDiscount;
+      tags.push({ label: "眉唇同做 −" + PRICES.browLipDiscount, applied: true });
+      if (guest.discountIdentity)
+        tags.push({ label: "優惠身份 −" + PRICES.identityDiscount, applied: false });
+      if (guestCount >= 2)
+        tags.push({ label: "兩人同行 −" + PRICES.identityDiscount, applied: false });
+    } else if (items.length) {
+      const twoPerson = guestCount >= 2;
+      if (guest.discountIdentity || twoPerson) {
+        subtotal -= PRICES.identityDiscount;
+        tags.push({
+          label: (guest.discountIdentity ? "優惠身份" : "兩人同行") +
+                 " −" + PRICES.identityDiscount, applied: true
+        });
+        if (guest.discountIdentity && twoPerson)
+          tags.push({ label: "兩人同行 −" + PRICES.identityDiscount, applied: false });
+      }
+    }
+  } else {
+    const dateStr = ctx.dateStr || "";
+    let touchupSelected = false;
+    if (guest.selBrow && guest.recordBrow) {
+      const p = priceForRecord(guest.recordBrow, dateStr);
+      items.push({ label: "霧眉補色", price: p });
+      subtotal += p; duration += CONFIG.duration.touchupBrow; touchupSelected = true;
+    }
+    if (guest.selLip && guest.recordLip) {
+      const p = priceForRecord(guest.recordLip, dateStr);
+      items.push({ label: "霧唇補色", price: p });
+      subtotal += p; duration += CONFIG.duration.touchupLip; touchupSelected = true;
+    }
+    if (guest.addOn) {
+      const label = guest.addOn === "brow" ? "加作霧眉"
+        : guest.addOn === "girl" ? "加作少女霧唇" : "加作烏唇霧唇";
+      const p = touchupSelected ? PRICES.addOn[guest.addOn] : PRICES.addOnOriginal[guest.addOn];
+      items.push({ label: label, price: p });
+      subtotal += p;
+      duration += guest.addOn === "brow" ? CONFIG.duration.addBrow
+        : guest.addOn === "girl" ? CONFIG.duration.addGirlLip : CONFIG.duration.addDarkLip;
+      tags.push({ label: touchupSelected ? "加作已折 NT$300" : "勾補色加作折 NT$300",
+                  applied: touchupSelected });
+    }
+    if (guest.birthday && items.length) {
+      subtotal -= PRICES.birthdayDiscount;
+      tags.push({ label: "當月壽星 −" + PRICES.birthdayDiscount, applied: true });
+    }
+  }
+  if (subtotal < 0) subtotal = 0;
+  return { subtotal: subtotal, duration: duration, items: items, tags: tags,
+           hasItem: items.length > 0 };
+}
+
+function calcTotal(guests, dateStr) {
+  const perGuest = guests.map(function (g) {
+    return calcGuest(g, { guestCount: guests.length, dateStr: dateStr || "" });
+  });
+  return {
+    total: perGuest.reduce(function (s, r) { return s + r.subtotal; }, 0),
+    duration: perGuest.reduce(function (s, r) { return s + r.duration; }, 0),
+    perGuest: perGuest,
+    allHaveItem: guests.length > 0 && perGuest.every(function (r) { return r.hasItem; })
+  };
+}
+
+/* 時段篩選（簡化規則）：後端 slots 已扣忙碌與例外、只給開始時間清單；
+   前端再依總時長過濾：開始+總時長 ≤ 21:30，且與下一個開始時間的間隔 ≥ 總時長
+   （當日最後一個開始時間不受間隔限制）。 */
+function filterTimes(times, totalDuration) {
+  const sorted = (times || []).slice().sort();
+  const close = timeToMin(CONFIG.closeTime);
+  return sorted.filter(function (t, i) {
+    const start = timeToMin(t);
+    if (start + totalDuration > close) return false;
+    if (i < sorted.length - 1 && timeToMin(sorted[i + 1]) - start < totalDuration) return false;
+    return true;
+  });
+}
+
+/* 預約訊息（不附價格）。guests: [{name, phone, itemLabels:[...]}]
+   sel: {date:"yyyy-MM-dd", time:"HH:MM", location:"tainan"|"kaohsiung"} */
+function buildMessage(guests, sel) {
+  const loc = sel.location === "kaohsiung" ? "高雄左營" : "台南北區";
+  const when = mdLabel(sel.date) + "（週" + weekdayLabel(sel.date) + "） " + sel.time;
+  if (guests.length <= 1) {
+    const g = guests[0] || { name: "", phone: "", itemLabels: [] };
+    return "[預約申請]\n姓名：" + (g.name || "") + "\n電話：" + (g.phone || "") +
+      "\n項目：" + g.itemLabels.join("＋") +
+      "\n日期時間：" + when + "\n地點：" + loc;
+  }
+  const marks = ["【第一位】", "【第二位】", "【第三位】"];
+  const blocks = guests.map(function (g, i) {
+    return marks[i] + "\n姓名：" + (g.name || "") + "\n電話：" + (g.phone || "") +
+      "\n項目：" + g.itemLabels.join("＋");
+  });
+  return "[預約申請]\n" + blocks.join("\n") +
+    "\n日期時間：" + when + "\n地點：" + loc;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { GAS_API_URL, LINE_URL, CONFIG, PRICES, displayName, money,
+    todayStr, parseDateStr, normalizeRanges, priceForRecord, currentRangeIndex,
+    calcGuest, calcTotal, filterTimes, buildMessage };
+}
+/* === PURE-LOGIC-END === */
+
+/* ============================================================
+   畫面狀態與渲染（vanilla JS；展開/切換不自動捲動、不跳頁）
+   ============================================================ */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+const $ = function (id) { return document.getElementById(id); };
+
+let guests = [], guestSeq = 0, expandedId = null;
+let companionChoiceOpen = false;
+let slotsMap = {}, slotsState = "loading"; // loading | ok | error
+let sel = { date: "", time: "", location: "" };
+let calMode = "slots"; // slots | price
+let calMonth = (function () { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+let priceExpandDate = "";
+
+function newGuest(type) {
+  guestSeq += 1;
+  const base = { id: guestSeq, type: type, name: "", phone: "" };
+  if (type === "new") {
+    return Object.assign(base, { brow: false, lip: "", discountIdentity: false });
+  }
+  return Object.assign(base, {
+    query: "", searching: false, searchError: "", persons: null, personKey: "",
+    recordBrow: null, recordLip: null, selBrow: false, selLip: false,
+    birthday: false, addOn: "", addOnOpen: false,
+    ladderPanel: { service: "", index: -1 }
+  });
+}
+function addGuest(type) {
+  const g = newGuest(type);
+  guests.push(g);
+  expandedId = g.id;
+  companionChoiceOpen = false;
+  validateSelection();
+  renderAll();
+}
+function guestById(id) { return guests.find(function (g) { return g.id === id; }); }
+
+/* 項目變更後，所選時段若已不合總時長就清除 */
+function validateSelection() {
+  if (!sel.date) return;
+  const total = calcTotal(guests, sel.date);
+  const day = slotsMap[sel.date];
+  const ok = day && day.location === sel.location &&
+    filterTimes(day.times, total.duration).indexOf(sel.time) >= 0;
+  if (!ok) sel = { date: "", time: "", location: "" };
+}
+
+function renderAll() {
+  renderGuests();
+  renderCalendar();
+  renderSummary();
+}
+
+/* ---------- 客人卡 ---------- */
+function renderGuests() {
+  const app = $("app");
+  if (!guests.length) {
+    app.innerHTML =
+      '<div class="identity">' +
+        '<button type="button" data-act="start" data-type="new">' +
+          '<span class="big">我是新客</span><span class="sub">第一次施作</span></button>' +
+        '<button type="button" data-act="start" data-type="old">' +
+          '<span class="big">我是舊客</span><span class="sub">查詢你的補色價格</span></button>' +
+      '</div>';
+    return;
+  }
+  const totals = calcTotal(guests, sel.date);
+  let html = "";
+  guests.forEach(function (g, i) {
+    const r = totals.perGuest[i];
+    const expanded = g.id === expandedId;
+    const itemText = r.items.map(function (it) { return it.label; }).join("＋") || "尚未選項目";
+    html += '<div class="card guest-card">' +
+      '<button type="button" class="guest-head" data-act="expand" data-id="' + g.id + '"' +
+        ' aria-expanded="' + expanded + '">' +
+        '<span class="who">第' + (i + 1) + '位</span>' +
+        '<span class="sum">' + esc(g.name || (g.type === "new" ? "新客" : "舊客")) +
+          '・' + esc(itemText) + '</span>' +
+        '<span class="amt">' + (r.hasItem ? money(r.subtotal) : "") + '</span>' +
+      '</button>';
+    if (expanded) {
+      html += '<div class="guest-body">' +
+        (g.type === "new" ? newGuestBody(g, r) : oldGuestBody(g, r)) +
+        '<div class="card-foot"><span class="muted">小計' +
+          (r.duration ? '・約 ' + r.duration + ' 分鐘' : '') + '</span>' +
+          '<span class="amt">' + money(r.subtotal) + '</span></div>' +
+        (guests.length > 1
+          ? '<div style="margin-top:10px;text-align:right">' +
+            '<button type="button" class="remove-btn" data-act="remove" data-id="' + g.id +
+            '">移除這位</button></div>'
+          : '') +
+      '</div>';
+    }
+    html += '</div>';
+  });
+
+  if (guests.length < 2) {
+    if (!companionChoiceOpen) {
+      html += '<div class="card" style="text-align:center;padding:14px">' +
+        '<button type="button" class="link-btn" data-act="companion-open">＋ 加一位同行</button></div>';
+    } else {
+      html += '<div class="card"><h2>同行者是？</h2><div class="identity">' +
+        '<button type="button" data-act="companion" data-type="new">' +
+          '<span class="big">新客</span></button>' +
+        '<button type="button" data-act="companion" data-type="old">' +
+          '<span class="big">舊客</span><span class="sub">查詢你的補色價格</span></button>' +
+        '</div><div style="text-align:center;margin-top:10px">' +
+        '<button type="button" class="remove-btn" data-act="companion-cancel">取消</button></div></div>';
+    }
+  }
+  html += '<div style="text-align:center;margin-bottom:14px">' +
+    '<button type="button" class="remove-btn" data-act="reset">重新開始</button></div>';
+  app.innerHTML = html;
+}
+
+function tagsHtml(tags) {
+  if (!tags.length) return "";
+  return '<div class="tags">' + tags.map(function (t) {
+    return '<span class="tag ' + (t.applied ? "tag-on" : "tag-off") + '">' +
+      esc(t.label) + (t.applied ? "・已套用" : "・未套用") + '</span>';
+  }).join("") + '</div>';
+}
+
+function optBtn(act, id, value, pressed, label, price, note) {
+  return '<button type="button" class="opt" data-act="' + act + '" data-id="' + id + '"' +
+    (value != null ? ' data-value="' + value + '"' : '') +
+    ' aria-pressed="' + !!pressed + '"><span>' + esc(label) +
+    (note ? '<span class="note">' + esc(note) + '</span>' : '') + '</span>' +
+    '<span class="price">' + esc(price) + '</span></button>';
+}
+
+function newGuestBody(g, r) {
+  let html = '<h3><span class="step-tag">1</span>選項目</h3>' +
+    '<div class="opts">' +
+      optBtn("new-brow", g.id, null, g.brow, "無痂霧眉", money(PRICES.newBrow)) +
+    '</div>' +
+    '<div class="group-label">唇（二選一）</div><div class="opts two">' +
+      optBtn("new-lip", g.id, "girl", g.lip === "girl", "少女霧唇", money(PRICES.newGirlLip)) +
+      optBtn("new-lip", g.id, "dark", g.lip === "dark", "烏唇霧唇", money(PRICES.newDarkLip)) +
+    '</div>' +
+    '<h3><span class="step-tag">2</span>優惠（可選）</h3>' +
+    '<button type="button" class="toggle-line" data-act="new-identity" data-id="' + g.id + '"' +
+      ' aria-pressed="' + g.discountIdentity + '"><span>優惠身份 −' + PRICES.identityDiscount +
+      '<span class="note muted" style="display:block;font-size:12.5px">' +
+      '學生・醫護人員・軍公教・當月壽星・兩人同行・舊客介紹</span></span>' +
+      '<span class="tag ' + (g.discountIdentity ? "tag-on" : "tag-off") + '">' +
+      (g.discountIdentity ? "已選" : "未選") + '</span></button>' +
+    tagsHtml(r.tags);
+  return html;
+}
+
+function ladderHtml(g, service, record) {
+  const ranges = normalizeRanges(record);
+  const ladder = ranges.length ? ranges.map(function (x) { return x.price; })
+    : (service === "霧眉" ? PRICES.ladderBrow : PRICES.ladderLip);
+  const curIdx = currentRangeIndex(record);
+  let html = '<div class="ladder" role="group" aria-label="' + service + '補色價格區間">';
+  ladder.forEach(function (p, i) {
+    html += '<button type="button" class="' + (i === curIdx ? "current" : "") + '"' +
+      ' data-act="ladder" data-id="' + g.id + '" data-service="' + service +
+      '" data-index="' + i + '">' + (p === 0 ? "免費" : p.toLocaleString("en-US")) + '</button>';
+  });
+  html += '</div>';
+  if (g.ladderPanel.service === service && g.ladderPanel.index >= 0) {
+    const i = g.ladderPanel.index, range = ranges[i], price = ladder[i];
+    let text;
+    if (range && (range.start || range.end)) {
+      const today = todayStr();
+      const span = (range.start ? mdLabel(range.start) : "即日起") + " ～ " +
+                   (range.end ? mdLabel(range.end) : "");
+      if (range.end && today > range.end) text = span + "・已過此區間";
+      else if (range.start && today < range.start)
+        text = span + "・未到，預約此區間日期為 " + money(price);
+      else text = span + "・目前區間，預約此區間日期為 " + money(price);
+    } else {
+      text = "此區間價格 " + money(price) + "（依上次施作日期計算）";
+    }
+    html += '<div class="ladder-panel">' + esc(text) + '</div>';
+  }
+  const today = todayStr();
+  ranges.forEach(function (range) {
+    if (range.start && range.start > today) {
+      html += '<div class="future-line">' + mdLabel(range.start) + ' 起 ' +
+        (range.price === 0 ? "免費" : money(range.price)) + '</div>';
+    }
+  });
+  return html;
+}
+
+function touchupBlock(g, service, record, selected) {
+  const price = priceForRecord(record, sel.date);
+  const act = service === "霧眉" ? "old-brow" : "old-lip";
+  let html = optBtn(act, g.id, null, selected, service + "補色",
+    price === 0 ? "免費" : money(price),
+    record.lastDate ? "上次施作 " + record.lastDate : "");
+  html += ladderHtml(g, service, record);
+  if (record.specialReminder) {
+    html += '<div class="reminder">' + esc(record.specialReminder) + '</div>';
+  }
+  return html;
+}
+
+function addOnOptions(g) {
+  const opts = [];
+  if (!g.recordBrow) opts.push({ value: "brow", label: "加作霧眉" });
+  if (!g.recordLip) {
+    opts.push({ value: "girl", label: "加作少女霧唇" });
+    opts.push({ value: "dark", label: "加作烏唇霧唇" });
+  }
+  return opts;
+}
+
+function oldGuestBody(g, r) {
+  if (!g.persons) {
+    let html = '<h3>查詢補色紀錄</h3>' +
+      '<div class="search-row">' +
+        '<input type="text" id="query-' + g.id + '" placeholder="姓名或電話" ' +
+          'aria-label="姓名或電話" value="' + esc(g.query) + '" autocomplete="off">' +
+        '<button type="button" class="btn btn-sm" data-act="search" data-id="' + g.id + '"' +
+          (g.searching ? " disabled" : "") + '>' + (g.searching ? "查詢中…" : "查詢") + '</button>' +
+      '</div>';
+    if (g.searchError) {
+      html += '<div class="err">' + esc(g.searchError) + '</div>' +
+        '<div style="margin-top:8px"><button type="button" class="link-btn" data-act="to-new" ' +
+        'data-id="' + g.id + '">改選新客項目</button></div>';
+    }
+    return html;
+  }
+  let html = "";
+  if (g.persons.length > 1) {
+    html += '<div class="muted small">查到多位，請選本人</div><div class="pills">';
+    g.persons.forEach(function (p) {
+      html += '<button type="button" class="pill" data-act="person" data-id="' + g.id + '"' +
+        ' data-key="' + esc(p.key) + '" aria-pressed="' + (p.key === g.personKey) + '">' +
+        esc(p.name) + '・' + esc(String(p.phone || "").slice(-3)) + '</button>';
+    });
+    html += '</div>';
+  }
+  html += '<h3><span class="step-tag">1</span>選項目</h3><div class="opts">';
+  if (g.recordBrow) html += '<div>' + touchupBlock(g, "霧眉", g.recordBrow, g.selBrow) + '</div>';
+  if (g.recordLip) html += '<div>' + touchupBlock(g, "霧唇", g.recordLip, g.selLip) + '</div>';
+  html += '</div>';
+
+  const addOpts = addOnOptions(g);
+  if (addOpts.length) {
+    const touchupSelected = (g.selBrow && g.recordBrow) || (g.selLip && g.recordLip);
+    html += '<div style="margin-top:12px">' +
+      '<button type="button" class="link-btn" data-act="addon-open" data-id="' + g.id + '"' +
+        ' aria-expanded="' + g.addOnOpen + '">' +
+        (g.addOnOpen ? "收合加作項目" : "＋ 加作另一項目") + '</button></div>';
+    if (g.addOnOpen) {
+      html += '<div class="opts" style="margin-top:8px">';
+      addOpts.forEach(function (o) {
+        const p = touchupSelected ? PRICES.addOn[o.value] : PRICES.addOnOriginal[o.value];
+        html += optBtn("addon", g.id, o.value, g.addOn === o.value, o.label, money(p),
+          touchupSelected ? "已折 NT$300" : "同時勾補色折 NT$300");
+      });
+      html += '</div>';
+    }
+  }
+  html += '<h3><span class="step-tag">2</span>優惠（可選）</h3>' +
+    '<button type="button" class="toggle-line" data-act="old-birthday" data-id="' + g.id + '"' +
+      ' aria-pressed="' + g.birthday + '"><span>當月壽星 −' + PRICES.birthdayDiscount + '</span>' +
+      '<span class="tag ' + (g.birthday ? "tag-on" : "tag-off") + '">' +
+      (g.birthday ? "已選" : "未選") + '</span></button>' +
+    tagsHtml(r.tags);
+  return html;
+}
+
+/* 舊客查詢 */
+async function searchOld(g) {
+  const input = $("query-" + g.id);
+  const q = (input ? input.value : g.query).trim();
+  g.query = q;
+  if (!q) { g.searchError = "請輸入姓名或電話"; renderGuests(); return; }
+  g.searching = true; g.searchError = "";
+  renderGuests();
+  try {
+    const res = await fetch(GAS_API_URL + "?q=" + encodeURIComponent(q));
+    const data = await res.json();
+    if (data.error || data.message || !data.data || !data.data.length) {
+      g.searchError = "查無紀錄，請確認姓名或電話";
+      g.searching = false; renderGuests(); return;
+    }
+    const persons = [];
+    data.data.forEach(function (rec) {
+      const name = displayName(rec.name);
+      const key = name + "|" + (rec.phone || "");
+      let p = persons.find(function (x) { return x.key === key; });
+      if (!p) { p = { key: key, name: name, phone: rec.phone || "", brow: null, lip: null };
+                persons.push(p); }
+      if (rec.service === "霧眉") p.brow = rec;
+      else if (rec.service === "霧唇") p.lip = rec;
+    });
+    g.persons = persons;
+    const qDigits = q.replace(/\D/g, "");
+    const exact = persons.find(function (p) {
+      return p.name === q || (qDigits && String(p.phone).replace(/\D/g, "") === qDigits);
+    });
+    selectPerson(g, exact || persons[0]);
+  } catch (e) {
+    g.searchError = "查詢失敗，請稍後再試";
+  }
+  g.searching = false;
+  validateSelection();
+  renderAll();
+}
+function selectPerson(g, p) {
+  g.personKey = p.key;
+  g.recordBrow = p.brow; g.recordLip = p.lip;
+  g.selBrow = !!p.brow; g.selLip = !!p.lip;
+  g.addOn = ""; g.addOnOpen = false;
+  g.ladderPanel = { service: "", index: -1 };
+  g.name = p.name;
+  if (p.phone) g.phone = p.phone;
+}
+
+/* ---------- 月曆 ---------- */
+async function loadSlots() {
+  slotsState = "loading";
+  renderCalendar();
+  try {
+    const res = await fetch(GAS_API_URL + "?action=slots&days=" + CONFIG.slotsDays);
+    const data = await res.json();
+    slotsMap = {};
+    (data.slots || []).forEach(function (s) {
+      if (s && s.date) slotsMap[s.date] = { location: s.location, times: s.times || [] };
+    });
+    slotsState = "ok";
+  } catch (e) {
+    slotsState = "error";
+  }
+  validateSelection();
+  renderCalendar();
+  renderSummary();
+}
+
+function monthBounds() {
+  const now = new Date();
+  const min = new Date(now.getFullYear(), now.getMonth(), 1);
+  const limit = new Date(now.getFullYear(), now.getMonth(), now.getDate() + CONFIG.slotsDays);
+  const max = new Date(limit.getFullYear(), limit.getMonth(), 1);
+  return { min: min, max: max };
+}
+
+function renderCalendar() {
+  const sec = $("calendar-section");
+  if (!guests.length) { sec.innerHTML = ""; return; }
+  const totals = calcTotal(guests, sel.date);
+  const todayTotal = calcTotal(guests, todayStr()).total;
+  let html = '<div class="card"><h2>可預約時段</h2>';
+  html += '<div class="total-bar"><span class="muted">' +
+    (sel.date
+      ? mdLabel(sel.date) + '（週' + weekdayLabel(sel.date) + '）' + sel.time + '・' +
+        (sel.location === "kaohsiung" ? "高雄左營" : "台南北區")
+      : '總價') +
+    '</span><span class="amt">' + money(totals.total) + '</span></div>';
+
+  if (!totals.allHaveItem) {
+    html += '<p class="muted">先選好每位客人的項目，再看可預約時段。</p></div>';
+    sec.innerHTML = html; return;
+  }
+  if (slotsState === "loading") {
+    html += '<p class="muted">時段載入中…</p></div>'; sec.innerHTML = html; return;
+  }
+  if (slotsState === "error") {
+    html += '<p class="err">時段載入失敗</p>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-act="slots-retry">重新載入</button></div>';
+    sec.innerHTML = html; return;
+  }
+
+  const bounds = monthBounds();
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  html += '<div class="cal-head">' +
+    '<button type="button" class="nav-btn" data-act="cal-prev" aria-label="上個月"' +
+      (calMonth <= bounds.min ? " disabled" : "") + '>‹</button>' +
+    '<span class="month">' + y + ' 年 ' + (m + 1) + ' 月</span>' +
+    '<button type="button" class="nav-btn" data-act="cal-next" aria-label="下個月"' +
+      (calMonth >= bounds.max ? " disabled" : "") + '>›</button></div>' +
+    '<div class="row" style="justify-content:space-between">' +
+      '<span class="seg" role="group" aria-label="月曆顯示方式">' +
+        '<button type="button" data-act="cal-mode" data-value="slots" aria-pressed="' +
+          (calMode === "slots") + '">時段一覽</button>' +
+        '<button type="button" data-act="cal-mode" data-value="price" aria-pressed="' +
+          (calMode === "price") + '">價格月曆</button></span>' +
+      '<span class="legend" style="margin:0">' +
+        '<span><i style="background:var(--pink-soft)"></i>台南北區</span>' +
+        '<span><i style="background:var(--tea)"></i>高雄左營</span></span>' +
+    '</div>';
+
+  html += '<div class="cal" style="margin-top:8px">';
+  "日一二三四五六".split("").forEach(function (d) {
+    html += '<div class="dow">' + d + '</div>';
+  });
+  const firstDow = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const today = todayStr();
+  for (let i = 0; i < firstDow; i++) html += '<div class="day empty"></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = y + "-" + pad2(m + 1) + "-" + pad2(d);
+    const day = slotsMap[dateStr];
+    const times = day ? filterTimes(day.times, totals.duration) : [];
+    const has = dateStr > today && times.length > 0;
+    const locCls = has ? (day.location === "kaohsiung" ? "kaohsiung" : "tainan") : "";
+    const isSel = sel.date === dateStr;
+    if (calMode === "slots") {
+      html += '<div class="day ' + locCls + (dateStr <= today ? " past" : "") +
+        (isSel ? " selected" : "") + '"><div class="dnum">' + d + '</div>';
+      if (has) {
+        html += '<div class="loc">' + (day.location === "kaohsiung" ? "高雄" : "台南") + '</div>';
+        const dayTotal = calcTotal(guests, dateStr).total;
+        if (dayTotal !== todayTotal)
+          html += '<div class="mini-price">' + dayTotal.toLocaleString("en-US") + '</div>';
+        times.forEach(function (t) {
+          html += '<button type="button" class="time-btn" data-act="pick-time"' +
+            ' data-date="' + dateStr + '" data-time="' + t + '" aria-pressed="' +
+            (isSel && sel.time === t) + '">' + t.replace(":", "") + '</button>';
+        });
+      }
+      html += '</div>';
+    } else {
+      html += '<button type="button" class="day ' + locCls + (dateStr <= today ? " past" : "") +
+        (isSel || priceExpandDate === dateStr ? " selected" : "") + '"' +
+        (has ? ' data-act="price-day" data-date="' + dateStr + '"' : " disabled") + '>' +
+        '<div class="dnum">' + d + '</div>';
+      if (has) {
+        html += '<div class="loc">' + (day.location === "kaohsiung" ? "高雄" : "台南") + '</div>' +
+          '<div class="cell-price">' +
+          calcTotal(guests, dateStr).total.toLocaleString("en-US") + '</div>';
+      }
+      html += '</button>';
+    }
+  }
+  html += '</div>';
+
+  if (calMode === "price" && priceExpandDate && slotsMap[priceExpandDate]) {
+    const day = slotsMap[priceExpandDate];
+    const times = filterTimes(day.times, totals.duration);
+    html += '<div class="expand-panel"><div>' +
+      mdLabel(priceExpandDate) + '（週' + weekdayLabel(priceExpandDate) + '）・' +
+      (day.location === "kaohsiung" ? "高雄左營" : "台南北區") + '・' +
+      money(calcTotal(guests, priceExpandDate).total) + '</div>' +
+      '<div class="time-chips">' +
+      times.map(function (t) {
+        return '<button type="button" class="time-chip" data-act="pick-time"' +
+          ' data-date="' + priceExpandDate + '" data-time="' + t + '" aria-pressed="' +
+          (sel.date === priceExpandDate && sel.time === t) + '">' + t + '</button>';
+      }).join("") + '</div></div>';
+  }
+  html += '</div>';
+  sec.innerHTML = html;
+}
+
+/* ---------- 預約訊息 ---------- */
+function currentMessage() {
+  if (!sel.date || !sel.time) return "";
+  const totals = calcTotal(guests, sel.date);
+  if (!totals.allHaveItem) return "";
+  return buildMessage(guests.map(function (g, i) {
+    return { name: g.name, phone: g.phone,
+             itemLabels: totals.perGuest[i].items.map(function (it) { return it.label; }) };
+  }), sel);
+}
+function renderSummary() {
+  const sec = $("summary-section");
+  if (!guests.length) { sec.innerHTML = ""; return; }
+  let html = '<div class="card"><h2>預約訊息</h2>';
+  guests.forEach(function (g, i) {
+    html += (guests.length > 1 ? '<div class="group-label">第' + (i + 1) + '位</div>' : '') +
+      '<div class="fields2">' +
+        '<div class="field"><label for="name-' + g.id + '">姓名</label>' +
+          '<input type="text" id="name-' + g.id + '" data-field="name" data-id="' + g.id +
+          '" value="' + esc(g.name) + '" autocomplete="name"></div>' +
+        '<div class="field"><label for="phone-' + g.id + '">電話</label>' +
+          '<input type="tel" id="phone-' + g.id + '" data-field="phone" data-id="' + g.id +
+          '" value="' + esc(g.phone) + '" autocomplete="tel"></div>' +
+      '</div>';
+  });
+  const msg = currentMessage();
+  html += '<label for="msg-preview">訊息內容</label>' +
+    '<textarea id="msg-preview" rows="' + (guests.length > 1 ? 9 : 6) + '" readonly>' +
+    esc(msg || "選好項目與時段後，這裡會產生預約訊息") + '</textarea>' +
+    '<div class="msg-actions">' +
+      '<button type="button" class="btn btn-ghost" data-act="copy-msg"' +
+        (msg ? "" : " disabled") + '>複製訊息</button>' +
+      '<a class="btn" href="' + LINE_URL + '" target="_blank" rel="noopener">傳送至LINE官方</a>' +
+    '</div>' +
+    '<p class="muted small" style="margin:10px 0 0">複製訊息後，貼到 LINE 官方帳號傳送即可。</p>' +
+    '<div id="copy-feedback"></div></div>';
+  sec.innerHTML = html;
+}
+function refreshMessagePreview() {
+  const ta = $("msg-preview");
+  if (ta) ta.value = currentMessage() || "選好項目與時段後，這裡會產生預約訊息";
+}
+
+/* ---------- 事件（委派；展開不捲動畫面） ---------- */
+document.addEventListener("click", function (e) {
+  const btn = e.target.closest("[data-act]");
+  if (!btn || btn.disabled) return;
+  const act = btn.dataset.act, id = Number(btn.dataset.id), g = guestById(id);
+  switch (act) {
+    case "start": addGuest(btn.dataset.type); break;
+    case "companion-open": companionChoiceOpen = true; renderGuests(); break;
+    case "companion-cancel": companionChoiceOpen = false; renderGuests(); break;
+    case "companion": addGuest(btn.dataset.type); break;
+    case "expand": expandedId = expandedId === id ? null : id; renderGuests(); break;
+    case "remove":
+      guests = guests.filter(function (x) { return x.id !== id; });
+      if (expandedId === id) expandedId = guests.length ? guests[0].id : null;
+      validateSelection(); renderAll(); break;
+    case "reset":
+      guests = []; expandedId = null; companionChoiceOpen = false;
+      sel = { date: "", time: "", location: "" }; priceExpandDate = "";
+      renderAll(); break;
+    case "new-brow": g.brow = !g.brow; validateSelection(); renderAll(); break;
+    case "new-lip":
+      g.lip = g.lip === btn.dataset.value ? "" : btn.dataset.value;
+      validateSelection(); renderAll(); break;
+    case "new-identity": g.discountIdentity = !g.discountIdentity; renderAll(); break;
+    case "search": searchOld(g); break;
+    case "to-new": {
+      const idx = guests.indexOf(g), fresh = newGuest("new");
+      fresh.name = g.name; fresh.phone = g.phone;
+      guests[idx] = fresh; expandedId = fresh.id;
+      validateSelection(); renderAll(); break;
+    }
+    case "person": {
+      const p = g.persons.find(function (x) { return x.key === btn.dataset.key; });
+      if (p) selectPerson(g, p);
+      validateSelection(); renderAll(); break;
+    }
+    case "old-brow": g.selBrow = !g.selBrow; validateSelection(); renderAll(); break;
+    case "old-lip": g.selLip = !g.selLip; validateSelection(); renderAll(); break;
+    case "ladder": {
+      const svc = btn.dataset.service, idx = Number(btn.dataset.index);
+      g.ladderPanel = (g.ladderPanel.service === svc && g.ladderPanel.index === idx)
+        ? { service: "", index: -1 } : { service: svc, index: idx };
+      renderGuests(); break;
+    }
+    case "addon-open": g.addOnOpen = !g.addOnOpen; renderGuests(); break;
+    case "addon":
+      g.addOn = g.addOn === btn.dataset.value ? "" : btn.dataset.value;
+      validateSelection(); renderAll(); break;
+    case "old-birthday": g.birthday = !g.birthday; renderAll(); break;
+    case "slots-retry": loadSlots(); break;
+    case "cal-prev":
+      calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1);
+      renderCalendar(); break;
+    case "cal-next":
+      calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1);
+      renderCalendar(); break;
+    case "cal-mode": calMode = btn.dataset.value; renderCalendar(); break;
+    case "price-day": priceExpandDate = btn.dataset.date; renderCalendar(); break;
+    case "pick-time": {
+      const date = btn.dataset.date, day = slotsMap[date];
+      sel = { date: date, time: btn.dataset.time, location: day ? day.location : "" };
+      priceExpandDate = date;
+      renderAll(); break;
+    }
+    case "copy-msg": {
+      const msg = currentMessage();
+      const done = function (ok) {
+        const fb = $("copy-feedback");
+        if (fb) fb.innerHTML = ok
+          ? '<div class="ok-msg">已複製，貼到 LINE 傳送即可</div>'
+          : '<div class="err">複製失敗，請長按訊息手動複製</div>';
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).then(function () { done(true); },
+          function () { done(false); });
+      } else {
+        const ta = $("msg-preview");
+        ta.removeAttribute("readonly"); ta.select();
+        let ok = false;
+        try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+        ta.setAttribute("readonly", "");
+        done(ok);
+      }
+      break;
+    }
+    default:
+      if (act.indexOf("admin-") === 0) handleAdminClick(btn);
+  }
+});
+document.addEventListener("input", function (e) {
+  const el = e.target;
+  if (el.dataset && el.dataset.field) {
+    const g = guestById(Number(el.dataset.id));
+    if (g) { g[el.dataset.field] = el.value; refreshMessagePreview(); }
+  }
+  if (el.id && el.id.indexOf("query-") === 0) {
+    const g = guestById(Number(el.id.slice(6)));
+    if (g) g.query = el.value;
+  }
+});
+document.addEventListener("change", function (e) {
+  if (e.target.dataset && e.target.dataset.field === "name") renderGuests();
+  handleAdminChange(e);
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Enter" && e.target.id && e.target.id.indexOf("query-") === 0) {
+    const g = guestById(Number(e.target.id.slice(6)));
+    if (g) searchOld(g);
+  }
+  if (e.key === "Enter" && e.target.id === "admin-password") adminLogin();
+});
+
+/* ============================================================
+   店主管理
+   單日儲存策略：地點/休假有變 → adminSetDays 寫入當日地點與最終時段；
+   個別時段刪除/復原/新增（含調整時間）→ 逐條 adminSetException
+   （close / restore / open），兩者皆發生時先寫天、再寫例外，結果一致。
+   ============================================================ */
+let adminOpen = false;
+let adminToken = sessionStorage.getItem("amAdminToken") || "";
+let adminMode = "single"; // single | bulk
+let adminMonth = (function () { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+let adminDays = {}, adminLoadedMonth = "", adminLoading = false, adminError = "", adminNotice = "";
+let singleDraft = null;
+let bulkSelected = new Set();
+let bulkLocation = "tainan";
+let bulkTimes = new Set(CONFIG.defaultTimes);
+let bulkConfirmOpen = false;
+
+async function adminPost(payload) {
+  const res = await fetch(GAS_API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify(payload)
+  });
+  return res.json();
+}
+function monthKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1); }
+
+async function loadAdminMonth() {
+  const mk = monthKey(adminMonth);
+  adminLoading = true; adminError = "";
+  renderAdmin();
+  try {
+    const data = await adminPost({ action: "adminGet", token: adminToken, month: mk });
+    if (data && data.days) {
+      adminDays = data.days; adminLoadedMonth = mk;
+    } else {
+      adminError = (data && data.error) || "讀取失敗，請重新登入";
+      if (data && data.ok === false) { adminToken = ""; sessionStorage.removeItem("amAdminToken"); }
+    }
+  } catch (e) { adminError = "讀取失敗，請稍後再試"; }
+  adminLoading = false;
+  renderAdmin();
+}
+
+async function adminLogin() {
+  const input = $("admin-password");
+  const password = input ? input.value : "";
+  if (!password) { adminError = "請輸入密碼"; renderAdmin(); return; }
+  adminLoading = true; adminError = ""; renderAdmin();
+  try {
+    const data = await adminPost({ action: "adminLogin", password: password });
+    if (data && data.ok && data.token) {
+      adminToken = data.token;
+      sessionStorage.setItem("amAdminToken", adminToken);
+      adminLoading = false;
+      loadAdminMonth();
+      return;
+    }
+    adminError = (data && data.error) || "密碼錯誤";
+  } catch (e) { adminError = "登入失敗，請稍後再試"; }
+  adminLoading = false;
+  renderAdmin();
+}
+
+function exceptionTimes(day) {
+  /* 後端格式：exceptions = { "11:00": {mode:"close"|"open", location} }，只取關閉中的 */
+  const ex = (day && day.exceptions) || {};
+  if (Array.isArray(ex)) {
+    return ex.map(function (x) {
+      if (typeof x === "string") return x;
+      if (x && x.time && (!x.mode || x.mode === "close" || x.mode === "closed")) return x.time;
+      return null;
+    }).filter(Boolean);
+  }
+  return Object.keys(ex).filter(function (t) { return ex[t] && ex[t].mode === "close"; });
+}
+
+function openSingleDraft(dateStr) {
+  const day = adminDays[dateStr];
+  singleDraft = {
+    date: dateStr,
+    origLocation: day ? day.location : "",
+    origTimes: day ? (day.times || []).slice() : [],
+    exceptionTimes: exceptionTimes(day),
+    location: day ? day.location : "",
+    times: day ? (day.times || []).slice() : CONFIG.defaultTimes.slice()
+  };
+  adminNotice = ""; adminError = "";
+  renderAdmin();
+}
+
+async function saveSingleDraft() {
+  const d = singleDraft;
+  if (!d.location) { adminError = "請先選地點或整天休假"; renderAdmin(); return; }
+  adminLoading = true; adminError = ""; renderAdmin();
+  try {
+    const finalTimes = d.location === "closed" ? [] : d.times.slice().sort();
+    if (d.location !== d.origLocation || !d.origLocation) {
+      const r = await adminPost({ action: "adminSetDays", token: adminToken,
+        days: [{ date: d.date, location: d.location, times: finalTimes }] });
+      if (!r || r.ok === false) throw new Error((r && r.error) || "儲存失敗");
+    }
+    if (d.location !== "closed") {
+      const removed = d.origTimes.filter(function (t) { return finalTimes.indexOf(t) < 0; });
+      const restored = finalTimes.filter(function (t) {
+        return d.exceptionTimes.indexOf(t) >= 0 && d.origTimes.indexOf(t) < 0; });
+      const added = finalTimes.filter(function (t) {
+        return d.origTimes.indexOf(t) < 0 && d.exceptionTimes.indexOf(t) < 0; });
+      const jobs = []
+        .concat(removed.map(function (t) { return { time: t, mode: "close" }; }))
+        .concat(restored.map(function (t) { return { time: t, mode: "restore" }; }))
+        .concat(added.map(function (t) { return { time: t, mode: "open" }; }));
+      for (const j of jobs) {
+        const r = await adminPost({ action: "adminSetException", token: adminToken,
+          date: d.date, time: j.time, mode: j.mode, location: d.location });
+        if (!r || r.ok === false) throw new Error((r && r.error) || "儲存失敗");
+      }
+    }
+    singleDraft = null;
+    adminNotice = d.date + " 已儲存";
+    adminLoadedMonth = "";
+    await loadAdminMonth();
+    loadSlots();
+  } catch (e) {
+    adminError = e.message || "儲存失敗，請稍後再試";
+  }
+  adminLoading = false;
+  renderAdmin();
+}
+
+async function applyBulk() {
+  const dates = Array.from(bulkSelected).sort();
+  if (!dates.length) return;
+  adminLoading = true; adminError = ""; renderAdmin();
+  try {
+    const times = bulkLocation === "closed" ? [] : Array.from(bulkTimes).sort();
+    const r = await adminPost({ action: "adminSetDays", token: adminToken,
+      days: dates.map(function (date) {
+        return { date: date, location: bulkLocation, times: times };
+      }) });
+    if (!r || r.ok === false) throw new Error((r && r.error) || "儲存失敗");
+    adminNotice = "已套用 " + dates.length + " 天";
+    bulkSelected.clear();
+    bulkConfirmOpen = false;
+    adminLoadedMonth = "";
+    await loadAdminMonth();
+    loadSlots();
+  } catch (e) {
+    adminError = e.message || "儲存失敗，請稍後再試";
+  }
+  adminLoading = false;
+  renderAdmin();
+}
+
+function locLabel(loc) {
+  return loc === "kaohsiung" ? "高雄左營" : loc === "closed" ? "休假" : "台南北區";
+}
+
+function renderAdmin() {
+  const sec = $("admin-section");
+  if (!adminOpen) { sec.innerHTML = ""; return; }
+  let html = '<div class="card admin"><h2>店主管理</h2>';
+  if (!adminToken) {
+    html += '<div class="field"><label for="admin-password">密碼</label>' +
+      '<input type="password" id="admin-password" autocomplete="current-password"></div>' +
+      '<button type="button" class="btn btn-block" data-act="admin-login"' +
+      (adminLoading ? " disabled" : "") + '>' + (adminLoading ? "登入中…" : "登入") + '</button>';
+    if (adminError) html += '<div class="err">' + esc(adminError) + '</div>';
+    sec.innerHTML = html + '</div>';
+    return;
+  }
+  const y = adminMonth.getFullYear(), m = adminMonth.getMonth();
+  html += '<div class="row" style="justify-content:space-between;margin-bottom:10px">' +
+    '<span class="seg" role="group" aria-label="管理模式">' +
+      '<button type="button" data-act="admin-mode" data-value="single" aria-pressed="' +
+        (adminMode === "single") + '">單日編輯</button>' +
+      '<button type="button" data-act="admin-mode" data-value="bulk" aria-pressed="' +
+        (adminMode === "bulk") + '">批量設定</button></span>' +
+    '<button type="button" class="remove-btn" data-act="admin-logout">登出</button></div>' +
+    '<div class="cal-head">' +
+      '<button type="button" class="nav-btn" data-act="admin-prev" aria-label="上個月">‹</button>' +
+      '<span class="month">' + y + ' 年 ' + (m + 1) + ' 月</span>' +
+      '<button type="button" class="nav-btn" data-act="admin-next" aria-label="下個月">›</button></div>' +
+    '<div class="legend"><span><i style="background:var(--pink-soft)"></i>台南北區</span>' +
+    '<span><i style="background:var(--tea)"></i>高雄左營</span>' +
+    '<span><i style="background:#efe9e4"></i>休假</span></div>';
+  if (adminLoading) html += '<p class="muted">處理中…</p>';
+  if (adminError) html += '<div class="err">' + esc(adminError) + '</div>';
+  if (adminNotice) html += '<div class="ok-msg">' + esc(adminNotice) + '</div>';
+
+  html += '<div class="cal">';
+  "日一二三四五六".split("").forEach(function (d) { html += '<div class="dow">' + d + '</div>'; });
+  const firstDow = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  for (let i = 0; i < firstDow; i++) html += '<div class="day empty"></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = y + "-" + pad2(m + 1) + "-" + pad2(d);
+    const day = adminDays[dateStr];
+    const loc = day ? day.location : "";
+    const cls = loc === "kaohsiung" ? "kaohsiung" : loc === "closed" ? "closed"
+      : loc === "tainan" ? "tainan" : "";
+    const bulkOn = adminMode === "bulk" && bulkSelected.has(dateStr);
+    const singleOn = adminMode === "single" && singleDraft && singleDraft.date === dateStr;
+    html += '<button type="button" class="day ' + cls +
+      (bulkOn || singleOn ? " bulk-on" : "") + '" data-act="admin-day" data-date="' + dateStr + '">' +
+      (bulkOn ? '<span class="check">✓</span>' : '') +
+      '<div class="dnum">' + d + '</div>';
+    if (day) {
+      html += '<div class="loc">' +
+        (loc === "kaohsiung" ? "高雄" : loc === "closed" ? "休假" : "台南") + '</div>';
+      if (loc !== "closed" && day.times && day.times.length)
+        html += '<div class="times-mini">' +
+          day.times.map(function (t) { return t.replace(":", ""); }).join(" ") + '</div>';
+    }
+    html += '</button>';
+  }
+  html += '</div>';
+
+  if (adminMode === "single") {
+    html += singleDraft ? singlePanelHtml() :
+      '<p class="muted small" style="margin-top:10px">點日期編輯當天時段。</p>';
+  } else {
+    html += bulkPanelHtml();
+  }
+  sec.innerHTML = html + '</div>';
+}
+
+function singlePanelHtml() {
+  const d = singleDraft;
+  let html = '<div class="expand-panel"><div style="font-weight:600;margin-bottom:8px">' +
+    mdLabel(d.date) + '（週' + weekdayLabel(d.date) + '）' +
+    (d.origLocation ? '・目前' + locLabel(d.origLocation) : '・未設定') + '</div>';
+  html += '<div class="row" style="margin-bottom:12px">' +
+    ["tainan", "kaohsiung", "closed"].map(function (loc) {
+      return '<button type="button" class="pill" data-act="admin-single-loc" data-value="' + loc +
+        '" aria-pressed="' + (d.location === loc) + '">設為' + locLabel(loc) + '</button>';
+    }).join("") + '</div>';
+  if (d.location !== "closed") {
+    const rows = Array.from(new Set(
+      d.times.concat(d.origTimes).concat(d.exceptionTimes))).sort();
+    rows.forEach(function (t) {
+      const active = d.times.indexOf(t) >= 0;
+      html += '<div class="slot-row">' +
+        (active
+          ? '<input type="time" value="' + t + '" data-admin-time="' + t +
+            '" aria-label="時段時間">'
+          : '<span class="grow gone" style="padding-left:12px">' + t + '</span>') +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="' +
+          (active ? "admin-slot-del" : "admin-slot-restore") + '" data-time="' + t + '">' +
+          (active ? "刪除" : "復原") + '</button></div>';
+    });
+    html += '<div class="slot-row"><input type="time" id="admin-new-time" aria-label="新增時段時間">' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-act="admin-slot-add">新增時段</button></div>';
+  }
+  html += '<div class="row" style="margin-top:12px">' +
+    '<button type="button" class="btn grow" data-act="admin-single-save"' +
+      (adminLoading ? " disabled" : "") + '>確認儲存</button>' +
+    '<button type="button" class="btn btn-ghost" data-act="admin-single-cancel">取消</button>' +
+    '</div></div>';
+  return html;
+}
+
+function bulkPanelHtml() {
+  const dates = Array.from(bulkSelected).sort();
+  let html = '<div class="expand-panel">' +
+    '<div class="row" style="justify-content:space-between">' +
+      '<span>已選 <strong>' + dates.length + '</strong> 天</span>' +
+      '<button type="button" class="link-btn" data-act="admin-bulk-clear">一鍵清除</button></div>' +
+    '<div class="group-label">設為</div><div class="row">' +
+    ["tainan", "kaohsiung", "closed"].map(function (loc) {
+      return '<button type="button" class="pill" data-act="admin-bulk-loc" data-value="' + loc +
+        '" aria-pressed="' + (bulkLocation === loc) + '">' + locLabel(loc) + '</button>';
+    }).join("") + '</div>';
+  if (bulkLocation !== "closed") {
+    html += '<div class="group-label">時段</div>';
+    CONFIG.defaultTimes.forEach(function (t) {
+      html += '<label class="check-line"><input type="checkbox" data-admin-bulk-time="' + t + '"' +
+        (bulkTimes.has(t) ? " checked" : "") + '> ' + t + '</label>';
+    });
+  }
+  if (!bulkConfirmOpen) {
+    html += '<button type="button" class="btn btn-block" style="margin-top:12px" ' +
+      'data-act="admin-bulk-preview"' + (dates.length ? "" : " disabled") + '>預覽確認</button>';
+  } else {
+    html += '<div style="margin-top:12px"><div style="font-weight:600">將套用 ' +
+      dates.length + ' 天・' + locLabel(bulkLocation) +
+      (bulkLocation === "closed" ? "" :
+        '・' + Array.from(bulkTimes).sort().join("、")) + '</div>' +
+      '<div class="date-list">' + dates.map(function (x) {
+        return mdLabel(x) + '（週' + weekdayLabel(x) + '）';
+      }).join("、") + '</div>' +
+      '<div class="row" style="margin-top:10px">' +
+        '<button type="button" class="btn grow" data-act="admin-bulk-apply"' +
+          (adminLoading ? " disabled" : "") + '>確認套用</button>' +
+        '<button type="button" class="btn btn-ghost" data-act="admin-bulk-back">返回修改</button>' +
+      '</div></div>';
+  }
+  return html + '</div>';
+}
+
+function handleAdminClick(btn) {
+  const act = btn.dataset.act;
+  switch (act) {
+    case "admin-login": adminLogin(); break;
+    case "admin-logout":
+      adminToken = ""; sessionStorage.removeItem("amAdminToken");
+      singleDraft = null; bulkSelected.clear(); adminNotice = ""; adminError = "";
+      renderAdmin(); break;
+    case "admin-mode":
+      adminMode = btn.dataset.value; bulkConfirmOpen = false; renderAdmin(); break;
+    case "admin-prev":
+      adminMonth = new Date(adminMonth.getFullYear(), adminMonth.getMonth() - 1, 1);
+      loadAdminMonth(); break;
+    case "admin-next":
+      adminMonth = new Date(adminMonth.getFullYear(), adminMonth.getMonth() + 1, 1);
+      loadAdminMonth(); break;
+    case "admin-day": {
+      const date = btn.dataset.date;
+      if (adminMode === "bulk") {
+        if (bulkSelected.has(date)) bulkSelected.delete(date);
+        else bulkSelected.add(date);
+        bulkConfirmOpen = false;
+        renderAdmin();
+      } else {
+        openSingleDraft(date);
+      }
+      break;
+    }
+    case "admin-single-loc":
+      singleDraft.location = btn.dataset.value; renderAdmin(); break;
+    case "admin-slot-del":
+      singleDraft.times = singleDraft.times.filter(function (t) {
+        return t !== btn.dataset.time; });
+      renderAdmin(); break;
+    case "admin-slot-restore":
+      if (singleDraft.times.indexOf(btn.dataset.time) < 0)
+        singleDraft.times.push(btn.dataset.time);
+      renderAdmin(); break;
+    case "admin-slot-add": {
+      const input = $("admin-new-time");
+      const v = input ? input.value : "";
+      if (v && singleDraft.times.indexOf(v) < 0) singleDraft.times.push(v);
+      renderAdmin(); break;
+    }
+    case "admin-single-save": saveSingleDraft(); break;
+    case "admin-single-cancel": singleDraft = null; renderAdmin(); break;
+    case "admin-bulk-clear":
+      bulkSelected.clear(); bulkConfirmOpen = false; renderAdmin(); break;
+    case "admin-bulk-loc":
+      bulkLocation = btn.dataset.value; bulkConfirmOpen = false; renderAdmin(); break;
+    case "admin-bulk-preview": bulkConfirmOpen = true; renderAdmin(); break;
+    case "admin-bulk-back": bulkConfirmOpen = false; renderAdmin(); break;
+    case "admin-bulk-apply": applyBulk(); break;
+  }
+}
+function handleAdminChange(e) {
+  const el = e.target;
+  if (el.dataset && el.dataset.adminTime && singleDraft) {
+    const old = el.dataset.adminTime, v = el.value;
+    if (v && v !== old) {
+      singleDraft.times = singleDraft.times.filter(function (t) { return t !== old; });
+      if (singleDraft.times.indexOf(v) < 0) singleDraft.times.push(v);
+      renderAdmin();
+    }
+  }
+  if (el.dataset && el.dataset.adminBulkTime) {
+    if (el.checked) bulkTimes.add(el.dataset.adminBulkTime);
+    else bulkTimes.delete(el.dataset.adminBulkTime);
+    bulkConfirmOpen = false;
+  }
+}
+
+$("admin-toggle").addEventListener("click", function () {
+  adminOpen = !adminOpen;
+  if (adminOpen && adminToken && adminLoadedMonth !== monthKey(adminMonth)) {
+    loadAdminMonth();
+  } else {
+    renderAdmin();
+  }
+});
+
+/* ---------- 初始化 ---------- */
+renderAll();
+loadSlots();
+</script>
 </body>
 </html>
