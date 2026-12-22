@@ -28,6 +28,7 @@ function doGet(e) {
   let result;
   if (params.debug) result = diagnose();
   else if (params.action === "slots") result = getSlots(params);
+  else if (params.action === "calendarCheck") result = calendarCheck();
   else result = searchCustomer(params.q);
 
   return ContentService.createTextOutput(JSON.stringify(result))
@@ -449,6 +450,21 @@ function parseYmd(s) {
   return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
 }
 
+// Sheet 會把 "11:00" 自動轉成時間值，讀回來是 Date 或小數，必須正規化成 "HH:MM"
+// （舊版直接 String() 比對，刪除例外永遠對不上，時段刪不掉）
+function normalizeTimeCell(v) {
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    return Utilities.formatDate(v, Session.getScriptTimeZone(), "HH:mm");
+  }
+  if (typeof v === "number" && v >= 0 && v < 1) {
+    const mins = Math.round(v * 1440);
+    return String(Math.floor(mins / 60)).padStart(2, "0") + ":" +
+      String(mins % 60).padStart(2, "0");
+  }
+  const m = String(v || "").match(/(\d{1,2}):(\d{2})/);
+  return m ? String(parseInt(m[1], 10)).padStart(2, "0") + ":" + m[2] : "";
+}
+
 function timeToMinutes(t) {
   const m = String(t || "").match(/^(\d{1,2}):(\d{2})$/);
   return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
@@ -463,7 +479,7 @@ function readLocationDays(ss) {
     const d = parseDateLoose(values[i][0]);
     const loc = String(values[i][1] || "").trim();
     if (!d || !loc) continue;
-    const times = String(values[i][2] || "").split(",").map(s => s.trim()).filter(Boolean);
+    const times = String(values[i][2] || "").split(",").map(normalizeTimeCell).filter(Boolean);
     days[fmtDate(d)] = { location: loc, times: times.length ? times : DEFAULT_TIMES.slice() };
   }
   return days;
@@ -476,7 +492,7 @@ function readExceptions(ss) {
   const ex = {};
   for (let i = 1; i < values.length; i++) {
     const d = parseDateLoose(values[i][0]);
-    const time = String(values[i][1] || "").trim();
+    const time = normalizeTimeCell(values[i][1]);
     const mode = String(values[i][2] || "").trim();
     if (!d || !time || !mode) continue;
     const key = fmtDate(d);
@@ -495,14 +511,32 @@ function readBusyIntervals(fromDate, toDate) {
     .map(ev => ({ start: ev.getStartTime().getTime(), end: ev.getEndTime().getTime() }));
 }
 
-// 某日某開始時間是否與忙碌重疊（以最短服務 30 分鐘為最小佔用判斷是否落在忙碌內；
-// 前端再依實際總時長過濾間隔）
-function overlapsBusy(dayStart, timeStr, busy) {
+// 某日某開始時間 + 實際總時長是否與忙碌重疊
+function overlapsBusy(dayStart, timeStr, busy, durationMins) {
   const mins = timeToMinutes(timeStr);
   if (mins === null) return true;
   const start = dayStart.getTime() + mins * 60000;
-  const end = start + 30 * 60000;
+  const end = start + Math.max(durationMins || 30, 1) * 60000;
   return busy.some(b => start < b.end && end > b.start);
+}
+
+// 店主在 Apps Script 編輯器執行此函式一次，觸發日曆授權視窗
+function authorizeCalendar() {
+  const cal = CalendarApp.getDefaultCalendar();
+  const now = new Date();
+  const events = cal.getEvents(now, new Date(now.getTime() + 7 * 86400000));
+  Logger.log("日曆授權成功，未來 7 天事件數：" + events.length);
+}
+
+// 驗證日曆是否真的連上（只回數量，不回標題）
+function calendarCheck() {
+  try {
+    const now = new Date(); now.setHours(0, 0, 0, 0);
+    const busy = readBusyIntervals(now, new Date(now.getTime() + 30 * 86400000));
+    return { ok: true, calendarConnected: true, busyCount30d: busy.length };
+  } catch (e) {
+    return { ok: false, calendarConnected: false, error: e.message };
+  }
 }
 
 function getSlots(params) {
@@ -515,8 +549,10 @@ function getSlots(params) {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const from = new Date(today.getTime() + 86400000); // 明天起，今天不顯示
     const to = new Date(today.getTime() + (daysAhead + 1) * 86400000);
-    let busy = [];
-    try { busy = readBusyIntervals(from, to); } catch (e) { busy = []; }
+    const duration = Math.min(Math.max(parseInt(params.duration, 10) || 0, 0), 720);
+    let busy = [], calendarConnected = true;
+    try { busy = readBusyIntervals(from, to); }
+    catch (e) { busy = []; calendarConnected = false; }
 
     const slots = [];
     for (let i = 1; i <= daysAhead; i++) {
@@ -536,7 +572,7 @@ function getSlots(params) {
       const times = Array.from(candidateTimes)
         .filter(t => !(dayEx[t] && dayEx[t].mode === "close"))
         .filter(t => timeToMinutes(t) !== null && timeToMinutes(t) < timeToMinutes(CLOSE_TIME))
-        .filter(t => !overlapsBusy(day, t, busy))
+        .filter(t => !overlapsBusy(day, t, busy, duration || 30))
         .sort((a, b) => timeToMinutes(a) - timeToMinutes(b));
 
       if (times.length) {
@@ -545,7 +581,7 @@ function getSlots(params) {
         slots.push({ date: key, location: location || (openLoc && openLoc.location) || "tainan", times: times });
       }
     }
-    return { slots: slots };
+    return { slots: slots, calendarConnected: calendarConnected };
   } catch (e) {
     return { error: "時段查詢錯誤: " + e.message, slots: [] };
   }
@@ -611,6 +647,15 @@ function adminSetDays(body) {
     const d = parseDateLoose(values[i][0]);
     if (d) rowByDate[fmtDate(d)] = i + 1;
   }
+  const datesSet = new Set(list.map(i => String(i.date || "")));
+  if (body.clearExceptions) {
+    const exSheet = ensureSheet(ss, EXCEPTION_SHEET_NAME, ["日期", "時間", "模式", "地點"]);
+    const exValues = exSheet.getDataRange().getValues();
+    for (let i = exValues.length - 1; i >= 1; i--) {
+      const d = parseDateLoose(exValues[i][0]);
+      if (d && datesSet.has(fmtDate(d))) exSheet.deleteRow(i + 1);
+    }
+  }
   list.forEach(item => {
     const date = String(item.date || "");
     if (!parseYmd(date)) return;
@@ -639,7 +684,7 @@ function adminSetException(body) {
   let foundRow = -1;
   for (let i = 1; i < values.length; i++) {
     const d = parseDateLoose(values[i][0]);
-    if (d && fmtDate(d) === date && String(values[i][1]).trim() === time) { foundRow = i + 1; break; }
+    if (d && fmtDate(d) === date && normalizeTimeCell(values[i][1]) === time) { foundRow = i + 1; break; }
   }
   if (mode === "restore") {
     if (foundRow !== -1) sheet.deleteRow(foundRow);
@@ -647,7 +692,8 @@ function adminSetException(body) {
   }
   if (mode !== "close" && mode !== "open") return { ok: false, error: "未知模式" };
   const loc = String(body.location || "");
-  if (foundRow !== -1) sheet.getRange(foundRow, 1, 1, 4).setValues([[date, time, mode, loc]]);
-  else sheet.appendRow([date, time, mode, loc]);
+  const row = foundRow !== -1 ? foundRow : sheet.getLastRow() + 1;
+  sheet.getRange(row, 2).setNumberFormat("@"); // 時間存純文字，避免被轉成時間值
+  sheet.getRange(row, 1, 1, 4).setValues([[date, time, mode, loc]]);
   return { ok: true };
 }

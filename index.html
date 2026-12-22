@@ -49,6 +49,11 @@
     padding:26px 10px;text-align:center;box-shadow:0 2px 10px rgba(180,140,120,.06)}
   .identity .big{font-size:18px;font-weight:600;display:block}
   .identity .sub{display:block;color:var(--muted);font-size:13px;margin-top:5px}
+  .identity-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+  .identity-switch button{border:1.5px solid var(--pink-line);background:var(--card);
+    border-radius:999px;padding:9px 6px;font-weight:600;color:var(--muted)}
+  .identity-switch button[aria-pressed="true"]{background:var(--pink-soft);
+    border-color:var(--pink-deep);color:var(--pink-deep)}
 
   /* 客人步驟卡 */
   .guest-card{padding:0;overflow:hidden}
@@ -389,17 +394,13 @@ function calcTotal(guests, dateStr) {
   };
 }
 
-/* 時段篩選（簡化規則）：後端 slots 已扣忙碌與例外、只給開始時間清單；
-   前端再依總時長過濾：開始+總時長 ≤ 21:30，且與下一個開始時間的間隔 ≥ 總時長
-   （當日最後一個開始時間不受間隔限制）。 */
+/* 時段篩選：候選開始時間不是已預約客人，不可拿「與下一個候選的間隔」
+   當空檔長度（舊邏輯會把長時長擠到只剩 18:30）。
+   後端依 duration 參數扣掉日曆忙碌的完整區間；前端只再檢查打烊時間。 */
 function filterTimes(times, totalDuration) {
-  const sorted = (times || []).slice().sort();
   const close = timeToMin(CONFIG.closeTime);
-  return sorted.filter(function (t, i) {
-    const start = timeToMin(t);
-    if (start + totalDuration > close) return false;
-    if (i < sorted.length - 1 && timeToMin(sorted[i + 1]) - start < totalDuration) return false;
-    return true;
+  return (times || []).slice().sort().filter(function (t) {
+    return timeToMin(t) + (totalDuration || 0) <= close;
   });
 }
 
@@ -440,7 +441,7 @@ function esc(s) {
 }
 const $ = function (id) { return document.getElementById(id); };
 
-let guests = [], guestSeq = 0, expandedId = null;
+let guests = [], guestSeq = 0, expandedIds = new Set();
 let companionChoiceOpen = false;
 let slotsMap = {}, slotsState = "loading"; // loading | ok | error
 let sel = { date: "", time: "", location: "" };
@@ -464,10 +465,18 @@ function newGuest(type) {
 function addGuest(type) {
   const g = newGuest(type);
   guests.push(g);
-  expandedId = g.id;
+  expandedIds.add(g.id); // 不收起第一位，避免畫面高度驟變跳動
   companionChoiceOpen = false;
   validateSelection();
   renderAll();
+}
+/* 捲動錨定：重繪前記住被點區塊位置，重繪後補回位移，頁面不跳 */
+function anchoredRender(anchorBtn, fn) {
+  const before = anchorBtn ? anchorBtn.getBoundingClientRect().top : null;
+  fn();
+  if (before === null) return;
+  const el = document.querySelector("[data-anchor='keep']");
+  if (el) window.scrollBy(0, el.getBoundingClientRect().top - before);
 }
 function guestById(id) { return guests.find(function (g) { return g.id === id; }); }
 
@@ -485,6 +494,8 @@ function renderAll() {
   renderGuests();
   renderCalendar();
   renderSummary();
+  const duration = calcTotal(guests, sel.date).duration;
+  if (guests.length && duration !== slotsDuration) loadSlots();
 }
 
 /* ---------- 客人卡 ---------- */
@@ -501,12 +512,16 @@ function renderGuests() {
     return;
   }
   const totals = calcTotal(guests, sel.date);
-  let html = "";
+  let html = '<div class="identity-switch" role="group" aria-label="切換第一位客人新舊客">' +
+    '<button type="button" data-act="switch-first" data-type="new" aria-pressed="' +
+      (guests[0].type === "new") + '">我是新客</button>' +
+    '<button type="button" data-act="switch-first" data-type="old" aria-pressed="' +
+      (guests[0].type === "old") + '">我是舊客</button></div>';
   guests.forEach(function (g, i) {
     const r = totals.perGuest[i];
-    const expanded = g.id === expandedId;
+    const expanded = expandedIds.has(g.id);
     const itemText = r.items.map(function (it) { return it.label; }).join("＋") || "尚未選項目";
-    html += '<div class="card guest-card">' +
+    html += '<div class="card guest-card"' + (i === 1 ? ' data-anchor="keep"' : '') + '>' +
       '<button type="button" class="guest-head" data-act="expand" data-id="' + g.id + '"' +
         ' aria-expanded="' + expanded + '">' +
         '<span class="who">第' + (i + 1) + '位</span>' +
@@ -533,9 +548,9 @@ function renderGuests() {
   if (guests.length < 2) {
     if (!companionChoiceOpen) {
       html += '<div class="card" style="text-align:center;padding:14px">' +
-        '<button type="button" class="link-btn" data-act="companion-open">＋ 加一位同行</button></div>';
+        '<button type="button" class="link-btn" data-act="companion-open" data-anchor="keep">＋ 加一位同行</button></div>';
     } else {
-      html += '<div class="card"><h2>同行者是？</h2><div class="identity">' +
+      html += '<div class="card" data-anchor="keep"><h2>第二位同行者是？</h2><div class="identity">' +
         '<button type="button" data-act="companion" data-type="new">' +
           '<span class="big">新客</span></button>' +
         '<button type="button" data-act="companion" data-type="old">' +
@@ -752,18 +767,25 @@ function selectPerson(g, p) {
 }
 
 /* ---------- 月曆 ---------- */
+let slotsDuration = -1, slotsSeq = 0;
 async function loadSlots() {
+  const duration = calcTotal(guests, sel.date).duration;
+  slotsDuration = duration;
+  const seq = ++slotsSeq;
   slotsState = "loading";
   renderCalendar();
   try {
-    const res = await fetch(GAS_API_URL + "?action=slots&days=" + CONFIG.slotsDays);
+    const res = await fetch(GAS_API_URL + "?action=slots&days=" + CONFIG.slotsDays +
+      "&duration=" + duration);
     const data = await res.json();
     slotsMap = {};
     (data.slots || []).forEach(function (s) {
       if (s && s.date) slotsMap[s.date] = { location: s.location, times: s.times || [] };
     });
+    if (seq !== slotsSeq) return; // 只採用最新一次查詢
     slotsState = "ok";
   } catch (e) {
+    if (seq !== slotsSeq) return;
     slotsState = "error";
   }
   validateSelection();
@@ -937,16 +959,24 @@ document.addEventListener("click", function (e) {
   const act = btn.dataset.act, id = Number(btn.dataset.id), g = guestById(id);
   switch (act) {
     case "start": addGuest(btn.dataset.type); break;
-    case "companion-open": companionChoiceOpen = true; renderGuests(); break;
-    case "companion-cancel": companionChoiceOpen = false; renderGuests(); break;
-    case "companion": addGuest(btn.dataset.type); break;
-    case "expand": expandedId = expandedId === id ? null : id; renderGuests(); break;
+    case "switch-first": {
+      if (!guests.length || guests[0].type === btn.dataset.type) break;
+      const old0 = guests[0], fresh0 = newGuest(btn.dataset.type);
+      fresh0.name = old0.name; fresh0.phone = old0.phone;
+      guests[0] = fresh0;
+      expandedIds.delete(old0.id); expandedIds.add(fresh0.id);
+      validateSelection(); renderAll(); break;
+    }
+    case "companion-open": anchoredRender(btn, function () { companionChoiceOpen = true; renderGuests(); }); break;
+    case "companion-cancel": anchoredRender(btn.closest("[data-anchor]") || btn, function () { companionChoiceOpen = false; renderGuests(); }); break;
+    case "companion": anchoredRender(btn.closest("[data-anchor]") || btn, function () { addGuest(btn.dataset.type); }); break;
+    case "expand": if (expandedIds.has(id)) expandedIds.delete(id); else expandedIds.add(id); renderGuests(); break;
     case "remove":
       guests = guests.filter(function (x) { return x.id !== id; });
-      if (expandedId === id) expandedId = guests.length ? guests[0].id : null;
+      expandedIds.delete(id);
       validateSelection(); renderAll(); break;
     case "reset":
-      guests = []; expandedId = null; companionChoiceOpen = false;
+      guests = []; expandedIds.clear(); companionChoiceOpen = false;
       sel = { date: "", time: "", location: "" }; priceExpandDate = "";
       renderAll(); break;
     case "new-brow": g.brow = !g.brow; validateSelection(); renderAll(); break;
@@ -958,7 +988,7 @@ document.addEventListener("click", function (e) {
     case "to-new": {
       const idx = guests.indexOf(g), fresh = newGuest("new");
       fresh.name = g.name; fresh.phone = g.phone;
-      guests[idx] = fresh; expandedId = fresh.id;
+      guests[idx] = fresh; expandedIds.delete(g.id); expandedIds.add(fresh.id);
       validateSelection(); renderAll(); break;
     }
     case "person": {
@@ -1116,18 +1146,25 @@ function exceptionTimes(day) {
       return null;
     }).filter(Boolean);
   }
-  return Object.keys(ex).filter(function (t) { return ex[t] && ex[t].mode === "close"; });
+  return Object.keys(ex).filter(function (t) { return ex[t] && ex[t].mode === "close"; })
+    .map(function (t) {
+      const m = String(t).match(/(\d{1,2}):(\d{2})/);
+      return m ? String(parseInt(m[1], 10)).padStart(2, "0") + ":" + m[2] : t;
+    });
 }
 
 function openSingleDraft(dateStr) {
   const day = adminDays[dateStr];
+  const exTimes = exceptionTimes(day);
+  const active = day ? (day.times || []).filter(function (t) {
+    return exTimes.indexOf(t) < 0; }) : [];
   singleDraft = {
     date: dateStr,
     origLocation: day ? day.location : "",
-    origTimes: day ? (day.times || []).slice() : [],
-    exceptionTimes: exceptionTimes(day),
+    origTimes: active.slice(),
+    exceptionTimes: exTimes,
     location: day ? day.location : "",
-    times: day ? (day.times || []).slice() : CONFIG.defaultTimes.slice()
+    times: day ? active.slice() : CONFIG.defaultTimes.slice()
   };
   adminNotice = ""; adminError = "";
   renderAdmin();
@@ -1139,17 +1176,20 @@ async function saveSingleDraft() {
   adminLoading = true; adminError = ""; renderAdmin();
   try {
     const finalTimes = d.location === "closed" ? [] : d.times.slice().sort();
-    if (d.location !== d.origLocation || !d.origLocation) {
+    const removed = d.origTimes.filter(function (t) { return finalTimes.indexOf(t) < 0; });
+    const restored = finalTimes.filter(function (t) {
+      return d.exceptionTimes.indexOf(t) >= 0 && d.origTimes.indexOf(t) < 0; });
+    const added = finalTimes.filter(function (t) {
+      return d.origTimes.indexOf(t) < 0 && d.exceptionTimes.indexOf(t) < 0; });
+    /* 每月地點直接存最終開放時段，例外表同步記錄刪除/復原；
+       即使例外時間格式異常，客人端也以每月地點為準立即生效。 */
+    const baseTimes = finalTimes;
+    {
       const r = await adminPost({ action: "adminSetDays", token: adminToken,
-        days: [{ date: d.date, location: d.location, times: finalTimes }] });
+        days: [{ date: d.date, location: d.location, times: baseTimes }] });
       if (!r || r.ok === false) throw new Error((r && r.error) || "儲存失敗");
     }
     if (d.location !== "closed") {
-      const removed = d.origTimes.filter(function (t) { return finalTimes.indexOf(t) < 0; });
-      const restored = finalTimes.filter(function (t) {
-        return d.exceptionTimes.indexOf(t) >= 0 && d.origTimes.indexOf(t) < 0; });
-      const added = finalTimes.filter(function (t) {
-        return d.origTimes.indexOf(t) < 0 && d.exceptionTimes.indexOf(t) < 0; });
       const jobs = []
         .concat(removed.map(function (t) { return { time: t, mode: "close" }; }))
         .concat(restored.map(function (t) { return { time: t, mode: "restore" }; }))
@@ -1179,6 +1219,7 @@ async function applyBulk() {
   try {
     const times = bulkLocation === "closed" ? [] : Array.from(bulkTimes).sort();
     const r = await adminPost({ action: "adminSetDays", token: adminToken,
+      clearExceptions: true,
       days: dates.map(function (date) {
         return { date: date, location: bulkLocation, times: times };
       }) });
@@ -1252,9 +1293,11 @@ function renderAdmin() {
     if (day) {
       html += '<div class="loc">' +
         (loc === "kaohsiung" ? "高雄" : loc === "closed" ? "休假" : "台南") + '</div>';
-      if (loc !== "closed" && day.times && day.times.length)
+      const activeTimes = (day.times || []).filter(function (t) {
+        return exceptionTimes(day).indexOf(t) < 0; });
+      if (loc !== "closed" && activeTimes.length)
         html += '<div class="times-mini">' +
-          day.times.map(function (t) { return t.replace(":", ""); }).join(" ") + '</div>';
+          activeTimes.map(function (t) { return t.replace(":", ""); }).join(" ") + '</div>';
     }
     html += '</button>';
   }
