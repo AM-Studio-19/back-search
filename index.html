@@ -470,6 +470,7 @@ let guests = [], guestSeq = 0, expandedIds = new Set();
 let companionChoiceOpen = false;
 let slotsMap = {}, slotsState = "loading"; // loading | ok | error
 let sel = { date: "", time: "", location: "" };
+const SHOW_PRICE_CALENDAR = false; // 暫時隱藏價格月曆，改 true 即可恢復切換
 let calMode = "slots"; // slots | price
 let calMonth = (function () { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
 let priceExpandDate = "";
@@ -853,6 +854,7 @@ function monthBounds() {
 }
 
 function renderCalendar() {
+  if (!SHOW_PRICE_CALENDAR) calMode = "slots";
   const sec = $("calendar-section");
   if (!guests.length) { sec.innerHTML = ""; return; }
   const totals = calcTotal(guests, sel.date);
@@ -887,11 +889,13 @@ function renderCalendar() {
     '<button type="button" class="nav-btn" data-act="cal-next" aria-label="下個月"' +
       (calMonth >= bounds.max ? " disabled" : "") + '>›</button></div>' +
     '<div class="row" style="justify-content:space-between">' +
-      '<span class="seg" role="group" aria-label="月曆顯示方式">' +
-        '<button type="button" data-act="cal-mode" data-value="slots" aria-pressed="' +
-          (calMode === "slots") + '">時段一覽</button>' +
-        '<button type="button" data-act="cal-mode" data-value="price" aria-pressed="' +
-          (calMode === "price") + '">價格月曆</button></span>' +
+      (SHOW_PRICE_CALENDAR
+        ? '<span class="seg" role="group" aria-label="月曆顯示方式">' +
+            '<button type="button" data-act="cal-mode" data-value="slots" aria-pressed="' +
+              (calMode === "slots") + '">時段一覽</button>' +
+            '<button type="button" data-act="cal-mode" data-value="price" aria-pressed="' +
+              (calMode === "price") + '">價格月曆</button></span>'
+        : '<span></span>') +
       '<span class="legend" style="margin:0">' +
         '<span><i style="background:var(--pink-soft)"></i>台南北區</span>' +
         '<span><i style="background:var(--tea)"></i>高雄左營</span></span>' +
