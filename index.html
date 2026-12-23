@@ -56,6 +56,20 @@
     border-radius:999px;padding:9px 6px;font-weight:600;color:var(--muted)}
   .identity-switch button[aria-pressed="true"]{background:var(--pink-soft);
     border-color:var(--pink-deep);color:var(--pink-deep)}
+  .identity-switch.three{grid-template-columns:1fr 1fr 1fr}
+  .identity-switch.three button{font-size:14px;padding:9px 2px}
+  .slots-only-entry{text-align:center;margin-top:18px}
+  .slots-only-entry button{color:var(--pink-deep);font-size:14.5px;font-weight:600;
+    text-decoration:underline;text-underline-offset:4px;padding:6px 10px}
+  .browse-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .browse-head h2{margin-bottom:12px}
+  .browse-note{background:var(--pink-soft);border-radius:12px;padding:13px 14px;
+    text-align:center;margin-top:14px}
+  .browse-note .main{font-weight:600}
+  .browse-note .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .browse-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .browse-actions .btn{text-decoration:none;font-size:14px;padding:10px 8px}
+  .browse-actions .wide{grid-column:1/-1}
 
   /* 客人步驟卡 */
   .guest-card{padding:0;overflow:hidden}
@@ -471,6 +485,7 @@ const $ = function (id) { return document.getElementById(id); };
 
 let guests = [], guestSeq = 0, expandedIds = new Set();
 let companionChoiceOpen = false;
+let slotsOnly = false; // 只看空檔（不查詢、不顯示個人價格）
 let slotsMap = {}, slotsState = "loading"; // loading | ok | error
 let sel = { date: "", time: "", location: "" };
 const SHOW_PRICE_CALENDAR = false; // 暫時隱藏價格月曆，改 true 即可恢復切換
@@ -512,6 +527,12 @@ function guestById(id) { return guests.find(function (g) { return g.id === id; }
 /* 項目變更後，所選時段若已不合總時長就清除 */
 function validateSelection() {
   if (!sel.date) return;
+  if (slotsOnly) {
+    const bday = slotsMap[sel.date];
+    if (!bday || bday.location !== sel.location || bday.times.indexOf(sel.time) < 0)
+      sel = { date: "", time: "", location: "" };
+    return;
+  }
   const total = calcTotal(guests, sel.date);
   const day = slotsMap[sel.date];
   const ok = day && day.location === sel.location &&
@@ -523,29 +544,38 @@ function renderAll() {
   renderGuests();
   renderCalendar();
   renderSummary();
-  const duration = calcTotal(guests, sel.date).duration;
-  if (guests.length && duration !== slotsDuration) loadSlots();
+  const duration = slotsOnly ? 0 : calcTotal(guests, sel.date).duration;
+  if ((guests.length || slotsOnly) && duration !== slotsDuration) loadSlots();
 }
 
 /* ---------- 客人卡 ---------- */
+function topSwitchHtml() {
+  const cur = slotsOnly ? "slots" : (guests.length ? guests[0].type : "");
+  return '<div class="identity-switch three" role="group" aria-label="切換新客、舊客或只看空檔">' +
+    '<button type="button" data-act="switch-first" data-type="new" aria-pressed="' +
+      (cur === "new") + '">我是新客</button>' +
+    '<button type="button" data-act="switch-first" data-type="old" aria-pressed="' +
+      (cur === "old") + '">我是舊客</button>' +
+    '<button type="button" data-act="slots-only" aria-pressed="' +
+      (cur === "slots") + '">只看空檔</button></div>';
+}
 function renderGuests() {
   const app = $("app");
-  if (!guests.length) {
+  if (!guests.length && !slotsOnly) {
     app.innerHTML =
       '<div class="identity">' +
         '<button type="button" data-act="start" data-type="new">' +
           '<span class="big">我是新客</span><span class="sub">第一次施作</span></button>' +
         '<button type="button" data-act="start" data-type="old">' +
-          '<span class="big">我是舊客</span><span class="sub">查詢你的補色價格</span></button>' +
-      '</div>';
+          '<span class="big">我是舊客</span><span class="sub">查詢你的補色價格和時段</span></button>' +
+      '</div>' +
+      '<div class="slots-only-entry">' +
+        '<button type="button" data-act="slots-only">只想先看空檔？直接看 →</button></div>';
     return;
   }
+  if (slotsOnly) { app.innerHTML = topSwitchHtml(); return; }
   const totals = calcTotal(guests, sel.date);
-  let html = '<div class="identity-switch" role="group" aria-label="切換第一位客人新舊客">' +
-    '<button type="button" data-act="switch-first" data-type="new" aria-pressed="' +
-      (guests[0].type === "new") + '">我是新客</button>' +
-    '<button type="button" data-act="switch-first" data-type="old" aria-pressed="' +
-      (guests[0].type === "old") + '">我是舊客</button></div>';
+  let html = topSwitchHtml();
   guests.forEach(function (g, i) {
     const r = totals.perGuest[i];
     const expanded = expandedIds.has(g.id);
@@ -583,7 +613,7 @@ function renderGuests() {
         '<button type="button" data-act="companion" data-type="new">' +
           '<span class="big">新客</span></button>' +
         '<button type="button" data-act="companion" data-type="old">' +
-          '<span class="big">舊客</span><span class="sub">查詢你的補色價格</span></button>' +
+          '<span class="big">舊客</span><span class="sub">查詢你的補色價格和時段</span></button>' +
         '</div><div style="text-align:center;margin-top:10px">' +
         '<button type="button" class="remove-btn" data-act="companion-cancel">取消</button></div></div>';
     }
@@ -859,16 +889,23 @@ function monthBounds() {
 function renderCalendar() {
   if (!SHOW_PRICE_CALENDAR) calMode = "slots";
   const sec = $("calendar-section");
-  if (!guests.length) { sec.innerHTML = ""; return; }
-  const totals = calcTotal(guests, sel.date);
-  const todayTotal = calcTotal(guests, todayStr()).total;
-  let html = '<div class="card"><h2>可預約時段</h2>';
-  html += '<div class="total-bar"><span class="muted">' +
-    (sel.date
-      ? mdLabel(sel.date) + '（週' + weekdayLabel(sel.date) + '）' + sel.time + '・' +
-        (sel.location === "kaohsiung" ? "高雄左營" : "台南北區")
-      : '總價') +
-    '</span><span class="amt">' + money(totals.total) + '</span></div>';
+  if (!guests.length && !slotsOnly) { sec.innerHTML = ""; return; }
+  const totals = slotsOnly
+    ? { total: 0, duration: 0, perGuest: [], allHaveItem: true }
+    : calcTotal(guests, sel.date);
+  const todayTotal = slotsOnly ? 0 : calcTotal(guests, todayStr()).total;
+  let html = slotsOnly
+    ? '<div class="card"><div class="browse-head"><h2>只看空檔</h2>' +
+      '<span class="muted">不顯示價格</span></div>'
+    : '<div class="card"><h2>可預約時段</h2>';
+  if (!slotsOnly) {
+    html += '<div class="total-bar"><span class="muted">' +
+      (sel.date
+        ? mdLabel(sel.date) + '（週' + weekdayLabel(sel.date) + '）' + sel.time + '・' +
+          (sel.location === "kaohsiung" ? "高雄左營" : "台南北區")
+        : '總價') +
+      '</span><span class="amt">' + money(totals.total) + '</span></div>';
+  }
 
   if (!totals.allHaveItem) {
     html += '<p class="muted">先選好每位客人的項目，再看可預約時段。</p></div>';
@@ -924,7 +961,7 @@ function renderCalendar() {
         (isSel ? " selected" : "") + '"><div class="dnum">' + d + '</div>';
       if (has) {
         html += '<div class="loc">' + (day.location === "kaohsiung" ? "高雄" : "台南") + '</div>';
-        const dayTotal = calcTotal(guests, dateStr).total;
+        const dayTotal = slotsOnly ? todayTotal : calcTotal(guests, dateStr).total;
         if (dayTotal !== todayTotal)
           html += '<div class="mini-price">' + dayTotal.toLocaleString("en-US") + '</div>';
         times.forEach(function (t) {
@@ -963,6 +1000,24 @@ function renderCalendar() {
           (sel.date === priceExpandDate && sel.time === t) + '">' + t + '</button>';
       }).join("") + '</div></div>';
   }
+  if (slotsOnly) {
+    if (sel.date && sel.time) {
+      html += '<div class="browse-note"><div class="main">已選 ' + mdLabel(sel.date) +
+        '（週' + weekdayLabel(sel.date) + '）' + sel.time + '・' +
+        (sel.location === "kaohsiung" ? "高雄左營" : "台南北區") + '</div>' +
+        '<div class="sub">這還不是預約完成，選項目確認時長後再傳訊息，' +
+        '或直接傳 LINE 詢問</div>' +
+        '<div class="browse-actions">' +
+          '<button type="button" class="btn" data-act="switch-first" data-type="new">我是新客，選項目</button>' +
+          '<button type="button" class="btn" data-act="switch-first" data-type="old">我是舊客，查價格</button>' +
+          '<a class="btn btn-ghost wide" href="' + LINE_URL +
+            '" target="_blank" rel="noopener">傳送至LINE官方詢問</a>' +
+        '</div></div>';
+    } else {
+      html += '<div class="browse-note"><div class="main">時段為可約開始時間</div>' +
+        '<div class="sub">先顯示全部開始時間，選項目後依時長再篩選，實際依項目時長確認</div></div>';
+    }
+  }
   html += '</div>';
   sec.innerHTML = html;
 }
@@ -981,7 +1036,7 @@ function currentMessage() {
 }
 function renderSummary() {
   const sec = $("summary-section");
-  if (!guests.length) { sec.innerHTML = ""; return; }
+  if (!guests.length || slotsOnly) { sec.innerHTML = ""; return; }
   let html = '<div class="card"><h2>預約訊息</h2>';
   guests.forEach(function (g, i) {
     html += (guests.length > 1 ? '<div class="group-label">第' + (i + 1) + '位</div>' : '') +
@@ -1018,9 +1073,15 @@ document.addEventListener("click", function (e) {
   if (!btn || btn.disabled) return;
   const act = btn.dataset.act, id = Number(btn.dataset.id), g = guestById(id);
   switch (act) {
-    case "start": addGuest(btn.dataset.type); break;
+    case "start": slotsOnly = false; addGuest(btn.dataset.type); break;
+    case "slots-only": slotsOnly = true; validateSelection(); renderAll(); break;
     case "switch-first": {
-      if (!guests.length || guests[0].type === btn.dataset.type) break;
+      if (!guests.length) { slotsOnly = false; addGuest(btn.dataset.type); break; }
+      if (guests[0].type === btn.dataset.type) {
+        if (slotsOnly) { slotsOnly = false; validateSelection(); renderAll(); }
+        break;
+      }
+      slotsOnly = false;
       const old0 = guests[0], fresh0 = newGuest(btn.dataset.type);
       fresh0.name = old0.name; fresh0.phone = old0.phone;
       guests[0] = fresh0;
@@ -1036,7 +1097,7 @@ document.addEventListener("click", function (e) {
       expandedIds.delete(id);
       validateSelection(); renderAll(); break;
     case "reset":
-      guests = []; expandedIds.clear(); companionChoiceOpen = false;
+      guests = []; expandedIds.clear(); companionChoiceOpen = false; slotsOnly = false;
       sel = { date: "", time: "", location: "" }; priceExpandDate = "";
       renderAll(); break;
     case "new-brow": g.brow = !g.brow; validateSelection(); renderAll(); break;
