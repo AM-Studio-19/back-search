@@ -40,6 +40,7 @@
     padding:11px 18px;border-radius:999px;background:var(--pink);color:#fff;font-weight:600;font-size:15px}
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .btn-ghost{background:#fff;border:1px solid var(--pink-line);color:var(--pink-deep)}
+  .btn.copied{background:var(--green-bg);border:1px solid var(--green-ink);color:var(--green-ink)}
   .btn-block{width:100%}
   .btn-sm{padding:7px 14px;font-size:13.5px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -523,6 +524,16 @@ function anchoredRender(anchorBtn, fn) {
   if (el) window.scrollBy(0, el.getBoundingClientRect().top - before);
 }
 function guestById(id) { return guests.find(function (g) { return g.id === id; }); }
+/* 從只看空檔切到新客/舊客：客人卡長在月曆上方，捲回客人卡，
+   不要停在原捲動位置（會看起來跳到頁面最底下） */
+function scrollToGuestCard() {
+  requestAnimationFrame(function () {
+    const el = document.querySelector("#app .identity-switch") || $("app");
+    if (!el) return;
+    const y = el.getBoundingClientRect().top + window.scrollY - 12;
+    window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+  });
+}
 
 /* 項目變更後，所選時段若已不合總時長就清除 */
 function validateSelection() {
@@ -662,7 +673,7 @@ function newGuestBody(g, r) {
 /* 補色日期價格提示（B 版兩段對照＋A 版小字）：
    日期是區間界線、不是漲價日，小字固定說明依距離上次施作的時間計算。 */
 function futureLineHtml(record, ranges, curIdx) {
-  const note = '<div class="future-note">補色價格依距離上次施作的時間計算</div>';
+  const note = '<div class="future-note">補色價格依據你上次施作的時間計算</div>';
   const amount = function (p) { return p === 0 ? "免費" : money(p); };
   if (!ranges.length) return '<div class="future-line">' + note + '</div>';
   const today = todayStr();
@@ -1076,9 +1087,16 @@ document.addEventListener("click", function (e) {
     case "start": slotsOnly = false; addGuest(btn.dataset.type); break;
     case "slots-only": slotsOnly = true; validateSelection(); renderAll(); break;
     case "switch-first": {
-      if (!guests.length) { slotsOnly = false; addGuest(btn.dataset.type); break; }
+      const fromSlots = slotsOnly;
+      if (!guests.length) {
+        slotsOnly = false; addGuest(btn.dataset.type);
+        if (fromSlots) scrollToGuestCard();
+        break;
+      }
       if (guests[0].type === btn.dataset.type) {
-        if (slotsOnly) { slotsOnly = false; validateSelection(); renderAll(); }
+        if (slotsOnly) {
+          slotsOnly = false; validateSelection(); renderAll(); scrollToGuestCard();
+        }
         break;
       }
       slotsOnly = false;
@@ -1086,7 +1104,9 @@ document.addEventListener("click", function (e) {
       fresh0.name = old0.name; fresh0.phone = old0.phone;
       guests[0] = fresh0;
       expandedIds.delete(old0.id); expandedIds.add(fresh0.id);
-      validateSelection(); renderAll(); break;
+      validateSelection(); renderAll();
+      if (fromSlots) scrollToGuestCard();
+      break;
     }
     case "companion-open": anchoredRender(btn, function () { companionChoiceOpen = true; renderGuests(); }); break;
     case "companion-cancel": anchoredRender(btn.closest("[data-anchor]") || btn, function () { companionChoiceOpen = false; renderGuests(); }); break;
@@ -1152,6 +1172,16 @@ document.addEventListener("click", function (e) {
         if (fb) fb.innerHTML = ok
           ? '<div class="ok-msg">已複製，貼到 LINE 傳送即可</div>'
           : '<div class="err">複製失敗，請長按訊息手動複製</div>';
+        if (ok) {
+          btn.textContent = "已複製";
+          btn.classList.add("copied");
+          setTimeout(function () {
+            if (btn.isConnected) {
+              btn.textContent = "複製訊息";
+              btn.classList.remove("copied");
+            }
+          }, 3000);
+        }
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(msg).then(function () { done(true); },
