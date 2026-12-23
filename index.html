@@ -74,7 +74,12 @@
 
   /* 客人步驟卡 */
   .guest-card{padding:0;overflow:hidden}
-  .guest-head{width:100%;display:flex;align-items:center;gap:8px;text-align:left;padding:15px 16px}
+  .guest-head-row{display:flex;align-items:center}
+  .guest-head{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;padding:15px 8px 15px 16px}
+  .guest-remove{flex:0 0 auto;margin-right:12px;border:1.5px solid #d98a8a;color:#b94a4a;
+    background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+  .sel-notice{background:var(--tea);border-radius:12px;padding:11px 14px;margin-top:12px;
+    font-size:13.5px;text-align:center}
   .guest-head .who{font-weight:600}
   .guest-head .sum{color:var(--muted);font-size:13px;flex:1;min-width:0;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -562,6 +567,11 @@ const $ = function (id) { return document.getElementById(id); };
 let guests = [], guestSeq = 0, expandedIds = new Set();
 let companionChoiceOpen = false;
 let companionSheetOpen = false; // 加同行底部彈出選單（查到多位相關紀錄時）
+let removeConfirmId = 0;       // 移除確認視窗（客人 id，0=未開）
+let removeScrollY = 0;
+let slotsSheetOpen = false;    // 只看空檔選時段後原地彈出新舊客選擇
+let slotsSheetScrollY = 0;
+let selNotice = "";            // 時長不合、原選時段被清除時的提示
 let companionSheetScrollY = 0;  // 開選單前的捲動位置，選完補回不跳頁
 let slotsOnly = false; // 只看空檔（不查詢、不顯示個人價格）
 let slotsMap = {}, slotsState = "loading"; // loading | ok | error
@@ -688,7 +698,12 @@ function validateSelection() {
   const day = slotsMap[sel.date];
   const ok = day && day.location === sel.location &&
     filterTimes(day.times, total.duration).indexOf(sel.time) >= 0;
-  if (!ok) sel = { date: "", time: "", location: "" };
+  if (!ok) {
+    /* 不默默消失：提示原選時段塞不進項目時長，請改選 */
+    if (total.duration > 0)
+      selNotice = "原選時段塞不進項目時長，請改選其他時段";
+    sel = { date: "", time: "", location: "" };
+  }
 }
 
 function renderAll() {
@@ -710,9 +725,44 @@ function topSwitchHtml() {
     '<button type="button" data-act="slots-only" aria-pressed="' +
       (cur === "slots") + '">只看空檔</button></div>';
 }
+function removeConfirmHtml() {
+  const g = guestById(removeConfirmId);
+  if (!g) return "";
+  const who = g.name || (g.type === "new" ? "新客" : "舊客");
+  return '<div class="sheet-overlay" data-act="remove-backdrop">' +
+    '<div class="sheet" role="dialog" aria-modal="true" aria-label="確定移除嗎？">' +
+    '<div class="sheet-grip" aria-hidden="true"></div>' +
+    '<h2>確定移除' + esc(who) + '嗎？</h2>' +
+    '<p class="sheet-sub">已選項目會一起移除，其他同行者不受影響</p>' +
+    '<button type="button" class="sheet-opt" data-act="remove-confirm">' +
+      '<span class="o-main"><span class="o-title" style="color:#b94a4a">確定移除</span></span>' +
+      '<span class="o-arrow" aria-hidden="true">›</span></button>' +
+    '<button type="button" class="sheet-cancel" data-act="remove-cancel">先不要</button>' +
+    '</div></div>';
+}
+function slotsSheetHtml() {
+  return '<div class="sheet-overlay" data-act="slots-sheet-backdrop">' +
+    '<div class="sheet" role="dialog" aria-modal="true" aria-label="選擇新客或舊客">' +
+    '<div class="sheet-grip" aria-hidden="true"></div>' +
+    '<div class="browse-note" style="margin:0 0 12px"><div class="main">已選 ' +
+      mdLabel(sel.date) + '（週' + weekdayLabel(sel.date) + '）' + sel.time + '・' +
+      (sel.location === "kaohsiung" ? "高雄左營" : "台南北區") + '</div>' +
+      '<div class="sub">時段會保留，接著選身分就好</div></div>' +
+    '<button type="button" class="sheet-opt" data-act="slots-choose" data-type="new">' +
+      '<span class="o-main"><span class="o-title">我是新客，選項目</span>' +
+      '<span class="o-note">選霧眉／霧唇與優惠</span></span>' +
+      '<span class="o-arrow" aria-hidden="true">›</span></button>' +
+    '<button type="button" class="sheet-opt" data-act="slots-choose" data-type="old">' +
+      '<span class="o-main"><span class="o-title">我是舊客，查價格</span>' +
+      '<span class="o-note">查詢你的補色價格和時段</span></span>' +
+      '<span class="o-arrow" aria-hidden="true">›</span></button>' +
+    '<button type="button" class="sheet-cancel" data-act="slots-sheet-cancel">取消，繼續看空檔</button>' +
+    '</div></div>';
+}
+function anySheetOpen() { return companionSheetOpen || removeConfirmId || slotsSheetOpen; }
 function renderGuests() {
   const app = $("app");
-  if (!companionSheetOpen) document.body.style.overflow = "";
+  if (!anySheetOpen()) document.body.style.overflow = "";
   if (!guests.length && !slotsOnly) {
     app.innerHTML =
       '<div class="identity">' +
@@ -725,7 +775,11 @@ function renderGuests() {
         '<button type="button" data-act="slots-only">只想先看空檔？直接看 →</button></div>';
     return;
   }
-  if (slotsOnly) { app.innerHTML = topSwitchHtml(); return; }
+  if (slotsOnly) {
+    app.innerHTML = topSwitchHtml() + (slotsSheetOpen && sel.date ? slotsSheetHtml() : "");
+    document.body.style.overflow = slotsSheetOpen ? "hidden" : "";
+    return;
+  }
   const totals = calcTotal(guests, sel.date);
   let html = topSwitchHtml();
   guests.forEach(function (g, i) {
@@ -733,24 +787,22 @@ function renderGuests() {
     const expanded = expandedIds.has(g.id);
     const itemText = r.items.map(function (it) { return it.label; }).join("＋") || "尚未選項目";
     html += '<div class="card guest-card"' + (i === 1 ? ' data-anchor="keep"' : '') + '>' +
+      '<div class="guest-head-row">' +
       '<button type="button" class="guest-head" data-act="expand" data-id="' + g.id + '"' +
         ' aria-expanded="' + expanded + '">' +
         '<span class="who">第' + (i + 1) + '位</span>' +
         '<span class="sum">' + esc(g.name || (g.type === "new" ? "新客" : "舊客")) +
           '・' + esc(itemText) + '</span>' +
         '<span class="amt">' + (r.hasItem ? money(r.subtotal) : "") + '</span>' +
-      '</button>';
+      '</button>' +
+      '<button type="button" class="guest-remove" data-act="remove" data-id="' + g.id +
+        '" aria-label="移除第' + (i + 1) + '位">× 移除</button></div>';
     if (expanded) {
       html += '<div class="guest-body">' +
         (g.type === "new" ? newGuestBody(g, r) : oldGuestBody(g, r)) +
         '<div class="card-foot"><span class="muted">小計' +
           (r.duration ? '・約 ' + r.duration + ' 分鐘' : '') + '</span>' +
           '<span class="amt">' + money(r.subtotal) + '</span></div>' +
-        (guests.length > 1
-          ? '<div style="margin-top:10px;text-align:right">' +
-            '<button type="button" class="remove-btn" data-act="remove" data-id="' + g.id +
-            '">移除這位</button></div>'
-          : '') +
       '</div>';
     }
     html += '</div>';
@@ -774,8 +826,9 @@ function renderGuests() {
     '<button type="button" class="remove-btn" data-act="reset">重新開始</button></div>';
   if (companionSheetOpen && guests.length < 2 && relatedPersons().length)
     html += companionSheetHtml();
+  if (removeConfirmId) html += removeConfirmHtml();
   app.innerHTML = html;
-  document.body.style.overflow = companionSheetOpen ? "hidden" : "";
+  document.body.style.overflow = anySheetOpen() ? "hidden" : "";
 }
 
 function tagsHtml(tags) {
@@ -1087,6 +1140,8 @@ function renderCalendar() {
       '</span><span class="amt">' + money(totals.total) + '</span></div>';
   }
 
+  if (selNotice && !sel.date)
+    html += '<div class="sel-notice">' + esc(selNotice) + '</div>';
   if (!totals.allHaveItem) {
     html += '<p class="muted">先選好每位客人的項目，再看可預約時段。</p></div>';
     sec.innerHTML = html; return;
@@ -1254,7 +1309,7 @@ document.addEventListener("click", function (e) {
   const act = btn.dataset.act, id = Number(btn.dataset.id), g = guestById(id);
   switch (act) {
     case "start": slotsOnly = false; addGuest(btn.dataset.type); break;
-    case "slots-only": slotsOnly = true; validateSelection(); renderAll(); break;
+    case "slots-only": slotsSheetOpen = false; slotsOnly = true; validateSelection(); renderAll(); break;
     case "switch-first": {
       const fromSlots = slotsOnly;
       if (!guests.length) {
@@ -1313,12 +1368,45 @@ document.addEventListener("click", function (e) {
       break;
     case "expand": if (expandedIds.has(id)) expandedIds.delete(id); else expandedIds.add(id); renderGuests(); break;
     case "remove":
-      guests = guests.filter(function (x) { return x.id !== id; });
-      expandedIds.delete(id);
-      validateSelection(); renderAll(); break;
+      removeScrollY = window.scrollY;
+      removeConfirmId = id;
+      renderGuests();
+      break;
+    case "remove-cancel":
+      removeConfirmId = 0; renderGuests();
+      window.scrollTo(0, removeScrollY);
+      break;
+    case "remove-backdrop":
+      if (e.target === btn) {
+        removeConfirmId = 0; renderGuests();
+        window.scrollTo(0, removeScrollY);
+      }
+      break;
+    case "remove-confirm": {
+      const target = guestById(removeConfirmId);
+      removeConfirmId = 0;
+      if (!target) { renderGuests(); break; }
+      guests = guests.filter(function (x) { return x.id !== target.id; });
+      expandedIds.delete(target.id);
+      companionChoiceOpen = false; companionSheetOpen = false;
+      if (!guests.length) {
+        /* 只剩一位移除：回到該身分查詢/入口狀態，清空時段重新開始 */
+        sel = { date: "", time: "", location: "" };
+        priceExpandDate = ""; selNotice = "";
+        const fresh = newGuest(target.type);
+        guests.push(fresh); expandedIds.add(fresh.id);
+      } else {
+        /* 移除第一位後第二位自動變第一位；時段保留，時長不合才清除並提示 */
+        validateSelection();
+      }
+      renderAll();
+      window.scrollTo(0, removeScrollY);
+      break;
+    }
     case "reset":
       guests = []; expandedIds.clear(); companionChoiceOpen = false;
       companionSheetOpen = false; slotsOnly = false;
+      removeConfirmId = 0; slotsSheetOpen = false; selNotice = "";
       sel = { date: "", time: "", location: "" }; priceExpandDate = "";
       renderAll(); break;
     case "new-brow": g.brow = !g.brow; validateSelection(); renderAll(); break;
@@ -1370,7 +1458,44 @@ document.addEventListener("click", function (e) {
       const date = btn.dataset.date, day = slotsMap[date];
       sel = { date: date, time: btn.dataset.time, location: day ? day.location : "" };
       priceExpandDate = date;
-      renderAll(); break;
+      selNotice = "";
+      if (slotsOnly) {
+        /* 原地底部彈出新舊客選擇，不跳回頂端，月曆留在原地 */
+        slotsSheetScrollY = window.scrollY;
+        slotsSheetOpen = true;
+        renderAll();
+        window.scrollTo(0, slotsSheetScrollY);
+      } else {
+        renderAll();
+      }
+      break;
+    }
+    case "slots-sheet-cancel":
+      slotsSheetOpen = false; renderAll();
+      window.scrollTo(0, slotsSheetScrollY);
+      break;
+    case "slots-sheet-backdrop":
+      if (e.target === btn) {
+        slotsSheetOpen = false; renderAll();
+        window.scrollTo(0, slotsSheetScrollY);
+      }
+      break;
+    case "slots-choose": {
+      slotsSheetOpen = false;
+      slotsOnly = false;
+      if (!guests.length) {
+        addGuest(btn.dataset.type); // 已選時段保留帶入
+      } else if (guests[0].type !== btn.dataset.type) {
+        const old0 = guests[0], fresh0 = newGuest(btn.dataset.type);
+        fresh0.name = old0.name; fresh0.phone = old0.phone;
+        guests[0] = fresh0;
+        expandedIds.delete(old0.id); expandedIds.add(fresh0.id);
+        validateSelection(); renderAll();
+      } else {
+        validateSelection(); renderAll();
+      }
+      scrollToGuestCard(); // 選完身分接著選項目/查詢
+      break;
     }
     case "copy-msg": {
       const msg = currentMessage();
@@ -1426,6 +1551,14 @@ document.addEventListener("keydown", function (e) {
   if (e.key === "Escape" && companionSheetOpen) {
     companionSheetOpen = false; renderGuests();
     window.scrollTo(0, companionSheetScrollY);
+  }
+  if (e.key === "Escape" && removeConfirmId) {
+    removeConfirmId = 0; renderGuests();
+    window.scrollTo(0, removeScrollY);
+  }
+  if (e.key === "Escape" && slotsSheetOpen) {
+    slotsSheetOpen = false; renderAll();
+    window.scrollTo(0, slotsSheetScrollY);
   }
   if (e.key === "Enter" && e.target.id && e.target.id.indexOf("query-") === 0) {
     const g = guestById(Number(e.target.id.slice(6)));
