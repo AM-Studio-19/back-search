@@ -280,6 +280,12 @@ function addDays(dateStr, n) {
   const d = new Date(p[0], p[1] - 1, p[2] + n);
   return toDateStr(d);
 }
+function addMonthsStr(dateStr, n) {
+  const p = dateStr.split("-").map(Number);
+  const d = new Date(p[0], p[1] - 1 + n, p[2]);
+  if (d.getDate() !== p[2]) d.setDate(0);
+  return toDateStr(d);
+}
 function mdLabel(dateStr) {
   const p = String(dateStr).split("-");
   return (+p[1]) + "/" + (+p[2]);
@@ -302,7 +308,7 @@ function timeToMin(t) {
 function normalizeRanges(record) {
   const ranges = (record && record.touchUpRanges) || [];
   let prevEnd = "";
-  return ranges.map(function (r) {
+  const parsed = ranges.map(function (r) {
     const found = String(r.dateRange || "").match(/\d{4}[/-]\d{1,2}[/-]\d{1,2}/g) || [];
     let start = "", end = "";
     if (found.length >= 2) { start = parseDateStr(found[0]); end = parseDateStr(found[1]); }
@@ -319,6 +325,30 @@ function normalizeRanges(record) {
     if (end) prevEnd = end;
     return { start: start, end: end, price: Number(r.price), raw: String(r.dateRange || "") };
   });
+  /* 霧唇首次免費：後端偶爾少回最後一段（一 年以上 3500），
+     前端依上次施作日補齊四行：首次免費→6個月內剩餘1200→一年內2500→一年以上3500 */
+  const isLip = record && String(record.service || "").includes("霧唇");
+  const hasFree = parsed.length && parsed[0].price === 0;
+  if (isLip && hasFree) {
+    const last = parseDateStr(record.lastDate || "");
+    const freeEnd = parsed[0].end || parseDateStr(record.customFreeDate || "");
+    const canonical = [
+      parsed[0],
+      { price: 1200, start: freeEnd ? addDays(freeEnd, 1) : "",
+        end: last ? addMonthsStr(last, 6) : "", raw: "" },
+      { price: 2500, start: last ? addDays(addMonthsStr(last, 6), 1) : "",
+        end: last ? addMonthsStr(last, 12) : "", raw: "" },
+      { price: 3500, start: last ? addDays(addMonthsStr(last, 12), 1) : "",
+        end: "", raw: "" }
+    ];
+    return canonical.map(function (c, i) {
+      if (i === 0) return c;
+      const found = parsed.find(function (r) { return r.price === c.price; });
+      return found ? { start: found.start || c.start, end: c.price === 3500 ? "" : (found.end || c.end),
+                       price: c.price, raw: found.raw } : c;
+    });
+  }
+  return parsed;
 }
 
 /* 依預約日期算補色價；無日期用目前價。含免費補色（price 0 / customFreeDate） */
@@ -801,24 +831,26 @@ function addOnOptions(g) {
 }
 
 function oldGuestBody(g, r) {
-  if (!g.persons) {
-    let html = '<h3>查詢補色紀錄</h3>' +
-      '<div class="search-row">' +
-        '<input type="text" id="query-' + g.id + '" placeholder="姓名或電話" ' +
-          'aria-label="姓名或電話" value="' + esc(g.query) + '" autocomplete="off">' +
-        '<button type="button" class="btn btn-sm" data-act="search" data-id="' + g.id + '"' +
-          (g.searching ? " disabled" : "") + '>' + (g.searching ? "查詢中…" : "查詢") + '</button>' +
-      '</div>';
-    if (g.searchError) {
-      html += '<div class="err">' + esc(g.searchError) + '</div>' +
-        '<div style="margin-top:8px"><button type="button" class="link-btn" data-act="to-new" ' +
+  /* B 搜尋框置頂：搜尋框固定在客人卡上方，查完改名字/電話按查詢即可換人 */
+  let html = '<h3>查詢補色紀錄</h3>' +
+    '<div class="search-row">' +
+      '<input type="text" id="query-' + g.id + '" placeholder="姓名或電話" ' +
+        'aria-label="姓名或電話" value="' + esc(g.query) + '" autocomplete="off">' +
+      '<button type="button" class="btn btn-sm" data-act="search" data-id="' + g.id + '"' +
+        (g.searching ? " disabled" : "") + '>' + (g.searching ? "查詢中…" : "查詢") + '</button>' +
+    '</div>';
+  if (g.searchError) {
+    html += '<div class="err">' + esc(g.searchError) + '</div>';
+    if (!g.persons) {
+      html += '<div style="margin-top:8px"><button type="button" class="link-btn" data-act="to-new" ' +
         'data-id="' + g.id + '">改選新客項目</button></div>';
     }
-    return html;
   }
-  let html = "";
+  if (!g.persons) return html;
+  html += '<div class="muted small" style="margin-top:6px">查到 ' + g.persons.length +
+    ' 位' + (g.persons.length > 1 ? '・點姓名切換（多位時橫排）' : '') + '</div>';
   if (g.persons.length > 1) {
-    html += '<div class="muted small">查到多位，請選本人</div><div class="pills">';
+    html += '<div class="pills">';
     g.persons.forEach(function (p) {
       html += '<button type="button" class="pill" data-act="person" data-id="' + g.id + '"' +
         ' data-key="' + esc(p.key) + '" aria-pressed="' + (p.key === g.personKey) + '">' +
@@ -863,14 +895,16 @@ async function searchOld(g) {
   const q = (input ? input.value : g.query).trim();
   g.query = q;
   if (!q) { g.searchError = "請輸入姓名或電話"; renderGuests(); return; }
+  const keepY = window.scrollY; // 重新搜尋不跳頁
   g.searching = true; g.searchError = "";
   renderGuests();
+  window.scrollTo(0, keepY);
   try {
     const res = await fetch(GAS_API_URL + "?q=" + encodeURIComponent(q));
     const data = await res.json();
     if (data.error || data.message || !data.data || !data.data.length) {
       g.searchError = "查無紀錄，請確認姓名或電話";
-      g.searching = false; renderGuests(); return;
+      g.searching = false; renderGuests(); window.scrollTo(0, keepY); return;
     }
     const persons = [];
     data.data.forEach(function (rec) {
@@ -894,12 +928,13 @@ async function searchOld(g) {
   g.searching = false;
   validateSelection();
   renderAll();
+  window.scrollTo(0, keepY);
 }
 function selectPerson(g, p) {
   g.personKey = p.key;
   g.recordBrow = p.brow; g.recordLip = p.lip;
   g.selBrow = !!p.brow; g.selLip = !!p.lip;
-  g.addOn = ""; g.addOnOpen = false;
+  g.addOn = ""; g.addOnOpen = false; g.birthday = false;
   g.rangeOpen = {};
   g.name = p.name;
   if (p.phone) g.phone = p.phone;
