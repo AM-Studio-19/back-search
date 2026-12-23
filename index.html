@@ -110,26 +110,27 @@
   .pills{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
   .pill{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:14px}
   .pill[aria-pressed="true"]{border-color:var(--pink-deep);background:var(--pink-soft);font-weight:600}
-  .ladder{display:flex;gap:5px;margin-top:8px}
-  .ladder button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:9px;
-    padding:6px 2px;font-size:13px;text-align:center;color:var(--muted)}
-  .ladder button.current{border-color:var(--pink-deep);background:var(--pink-soft);
-    color:var(--pink-deep);font-weight:600}
-  .ladder-panel{background:var(--pink-soft);border-radius:10px;padding:9px 12px;font-size:13px;margin-top:8px}
-  .future-line{margin-top:8px}
-  .future-compare{display:grid;grid-template-columns:1fr auto 1fr;gap:7px;align-items:stretch}
-  .future-box{border-radius:10px;padding:8px 6px;text-align:center}
-  .future-box.before{background:var(--tea)}
-  .future-box.after{background:var(--pink-soft)}
-  .future-box .when{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}
-  .future-box .amount{display:block;font-size:14.5px;font-weight:600;color:var(--ink);line-height:1.4}
-  .future-box.after .amount{color:var(--pink-deep)}
-  .future-arrow{align-self:center;color:var(--pink-deep);font-size:15px}
-  .future-single{background:var(--pink-soft);border-radius:10px;padding:8px 12px;
-    display:flex;justify-content:space-between;align-items:center;gap:10px}
-  .future-single .when{font-size:12.5px;color:var(--muted)}
-  .future-single .amount{font-size:14.5px;font-weight:600;color:var(--pink-deep);white-space:nowrap}
-  .future-note{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
+  /* 補色區間直式清單（折疊）：預設只顯示目前區間一行 */
+  .range-list{display:grid;gap:7px;margin-top:8px}
+  .range-row{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    border:1.5px solid var(--line);border-radius:12px;padding:9px 13px;background:#fff}
+  .range-row .r-main{min-width:0}
+  .range-row .r-label{font-weight:600;font-size:14.5px}
+  .range-row .r-dates{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}
+  .range-row .r-price{font-weight:600;white-space:nowrap;font-size:15px}
+  .range-row.current{background:var(--pink-soft);border-color:var(--pink-line)}
+  .range-row.current .r-label,.range-row.current .r-price{color:var(--pink-deep)}
+  .range-row.past{background:#faf5f0;color:var(--muted)}
+  .range-row.past .r-label{font-weight:400}
+  .range-row.past .r-price{text-decoration:line-through;color:var(--muted);font-weight:400}
+  .range-badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;
+    font-weight:600;vertical-align:2px;margin-left:6px;white-space:nowrap}
+  .range-badge.now{background:var(--pink-deep);color:#fff}
+  .range-badge.past{background:var(--tea);color:var(--muted);font-weight:400}
+  .range-toggle{width:100%;border-radius:12px;padding:10px;background:var(--tea);
+    color:var(--ink);font-weight:600;font-size:14px;text-align:center}
+  .range-toggle .chev{color:var(--pink-deep);font-weight:700;margin-left:4px}
+  .future-note{font-size:12px;color:var(--muted);text-align:center;margin-top:7px}
   .reminder{background:#fdf3e3;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:8px}
 
   /* 月曆 */
@@ -290,8 +291,14 @@ function normalizeRanges(record) {
     let start = "", end = "";
     if (found.length >= 2) { start = parseDateStr(found[0]); end = parseDateStr(found[1]); }
     else if (found.length === 1) {
-      end = parseDateStr(found[0]);
-      start = prevEnd ? addDays(prevEnd, 1) : "";
+      /* 「yyyy/MM/dd ~」為起始日（最後區間）；「~ yyyy/MM/dd」或只含截止日為結束日 */
+      const raw = String(r.dateRange || "");
+      if (/\d{4}[/-]\d{1,2}[/-]\d{1,2}\s*[~～]\s*$/.test(raw)) {
+        start = parseDateStr(found[0]);
+      } else {
+        end = parseDateStr(found[0]);
+        start = prevEnd ? addDays(prevEnd, 1) : "";
+      }
     }
     if (end) prevEnd = end;
     return { start: start, end: end, price: Number(r.price), raw: String(r.dateRange || "") };
@@ -504,7 +511,7 @@ function newGuest(type) {
     query: "", searching: false, searchError: "", persons: null, personKey: "",
     recordBrow: null, recordLip: null, selBrow: false, selLip: false,
     birthday: false, addOn: "", addOnOpen: false,
-    ladderPanel: { service: "", index: -1 }
+    rangeOpen: {}
   });
 }
 function addGuest(type) {
@@ -670,67 +677,58 @@ function newGuestBody(g, r) {
   return html;
 }
 
-/* 補色日期價格提示（B 版兩段對照＋A 版小字）：
-   日期是區間界線、不是漲價日，小字固定說明依距離上次施作的時間計算。 */
-function futureLineHtml(record, ranges, curIdx) {
-  const note = '<div class="future-note">補色價格依據你上次施作的時間計算</div>';
-  const amount = function (p) { return p === 0 ? "免費" : money(p); };
-  if (!ranges.length) return '<div class="future-line">' + note + '</div>';
-  const today = todayStr();
-  let nextIdx = -1;
-  for (let i = 0; i < ranges.length; i++) {
-    if (ranges[i].start && ranges[i].start > today) { nextIdx = i; break; }
-  }
-  if (nextIdx >= 0) {
-    const next = ranges[nextIdx];
-    const prev = nextIdx > 0 ? ranges[nextIdx - 1]
-      : { end: "", price: priceForRecord(record, today) };
-    const beforeEnd = prev.end || addDays(next.start, -1);
-    return '<div class="future-line"><div class="future-compare">' +
-      '<div class="future-box before"><span class="when">' + ymdLabel(beforeEnd) + ' 前</span>' +
-        '<span class="amount">' + amount(prev.price) + '</span></div>' +
-      '<span class="future-arrow" aria-hidden="true">→</span>' +
-      '<div class="future-box after"><span class="when">' + ymdLabel(next.start) + ' 起</span>' +
-        '<span class="amount">' + amount(next.price) + '</span></div>' +
-      '</div>' + note + '</div>';
-  }
-  /* 已是最後區間（或無未來區間）：單格顯示目前區間價格，不做對照 */
-  const last = ranges[ranges.length - 1];
-  const when = last.start ? ymdLabel(last.start) + ' 起・目前區間' : '目前區間';
-  return '<div class="future-line"><div class="future-single">' +
-    '<span class="when">' + when + '</span>' +
-    '<span class="amount">' + amount(last.price) + '</span></div>' + note + '</div>';
-}
-
-function ladderHtml(g, service, record) {
+/* 補色區間直式清單（C 版折疊）：預設只顯示目前區間一行，
+   展開列全部區間（已過淡化＋刪除線、目前淺粉、未來標進入日期）。
+   小字固定說明價格依據上次施作時間計算，避免客人誤以為漲價。 */
+const RANGE_LABELS = {
+  "霧眉": ["6個月內", "6-8個月", "8-12個月", "一年以上"],
+  "霧唇": ["6個月內", "一年內", "一年以上"]
+};
+function rangeListHtml(g, service, record) {
   const ranges = normalizeRanges(record);
-  const ladder = ranges.length ? ranges.map(function (x) { return x.price; })
+  const prices = ranges.length ? ranges.map(function (x) { return x.price; })
     : (service === "霧眉" ? PRICES.ladderBrow : PRICES.ladderLip);
+  const labels = RANGE_LABELS[service] || [];
   const curIdx = currentRangeIndex(record);
-  let html = '<div class="ladder" role="group" aria-label="' + service + '補色價格區間">';
-  ladder.forEach(function (p, i) {
-    html += '<button type="button" class="' + (i === curIdx ? "current" : "") + '"' +
-      ' data-act="ladder" data-id="' + g.id + '" data-service="' + service +
-      '" data-index="' + i + '">' + (p === 0 ? "免費" : p.toLocaleString("en-US")) + '</button>';
-  });
-  html += '</div>';
-  if (g.ladderPanel.service === service && g.ladderPanel.index >= 0) {
-    const i = g.ladderPanel.index, range = ranges[i], price = ladder[i];
-    let text;
-    if (range && (range.start || range.end)) {
-      const today = todayStr();
-      const span = (range.start ? ymdLabel(range.start) : "即日起") + " ～ " +
-                   (range.end ? ymdLabel(range.end) : "");
-      if (range.end && today > range.end) text = span + "・已過此區間";
-      else if (range.start && today < range.start)
-        text = span + "・未到，預約此區間日期為 " + money(price);
-      else text = span + "・目前區間，預約此區間日期為 " + money(price);
-    } else {
-      text = "此區間價格 " + money(price) + "（依上次施作日期計算）";
-    }
-    html += '<div class="ladder-panel">' + esc(text) + '</div>';
+  const today = todayStr();
+  const amount = function (p) { return p === 0 ? "免費" : money(p); };
+  const note = '<div class="future-note">補色價格依據你上次施作的時間計算</div>';
+  const rowHtml = function (i) {
+    const range = ranges[i] || {};
+    const isCurrent = i === curIdx;
+    const isPast = !isCurrent && ((range.end && today > range.end) ||
+      (curIdx >= 0 && i < curIdx));
+    let dates = "";
+    if (range.start && range.end) dates = ymdLabel(range.start) + " ～ " + ymdLabel(range.end);
+    else if (range.start) dates = ymdLabel(range.start) + " 起";
+    else if (range.end) dates = ymdLabel(range.end) + " 前";
+    const badge = isCurrent ? '<span class="range-badge now">目前</span>'
+      : (isPast ? '<span class="range-badge past">已過</span>' : "");
+    return '<div class="range-row' + (isCurrent ? " current" : "") +
+      (isPast ? " past" : "") + '">' +
+      '<span class="r-main"><span class="r-label">' +
+        esc(labels[i] || ("區間 " + (i + 1))) + '</span>' + badge +
+        (dates ? '<span class="r-dates">' + dates + '</span>' : "") +
+      '</span><span class="r-price">' + amount(prices[i]) + '</span></div>';
+  };
+  const open = !!(g.rangeOpen && g.rangeOpen[service]);
+  let html = '<div class="range-list" role="group" aria-label="' + service + '補色價格區間">';
+  if (open) {
+    prices.forEach(function (_, i) { html += rowHtml(i); });
+  } else if (curIdx >= 0) {
+    html += rowHtml(curIdx);
+  } else {
+    /* 無區間日期資料：只顯示目前價一行，不出現孤立數字列 */
+    html += '<div class="range-row current"><span class="r-main">' +
+      '<span class="r-label">目前區間</span>' +
+      '<span class="range-badge now">目前</span></span>' +
+      '<span class="r-price">' + amount(priceForRecord(record, today)) + '</span></div>';
   }
-  html += futureLineHtml(record, ranges, curIdx);
+  html += '<button type="button" class="range-toggle" data-act="range-toggle" data-id="' + g.id +
+    '" data-service="' + service + '" aria-expanded="' + open + '">' +
+    (open ? '收起區間<span class="chev" aria-hidden="true">⌃</span>'
+          : '看全部區間<span class="chev" aria-hidden="true">⌄</span>') +
+    '</button></div>' + note;
   return html;
 }
 
@@ -740,7 +738,7 @@ function touchupBlock(g, service, record, selected) {
   let html = optBtn(act, g.id, null, selected, service + "補色",
     price === 0 ? "免費" : money(price),
     record.lastDate ? "上次施作 " + record.lastDate : "");
-  html += ladderHtml(g, service, record);
+  html += rangeListHtml(g, service, record);
   if (record.specialReminder) {
     html += '<div class="reminder">' + esc(record.specialReminder) + '</div>';
   }
@@ -857,7 +855,7 @@ function selectPerson(g, p) {
   g.recordBrow = p.brow; g.recordLip = p.lip;
   g.selBrow = !!p.brow; g.selLip = !!p.lip;
   g.addOn = ""; g.addOnOpen = false;
-  g.ladderPanel = { service: "", index: -1 };
+  g.rangeOpen = {};
   g.name = p.name;
   if (p.phone) g.phone = p.phone;
 }
@@ -1139,11 +1137,17 @@ document.addEventListener("click", function (e) {
     }
     case "old-brow": g.selBrow = !g.selBrow; validateSelection(); renderAll(); break;
     case "old-lip": g.selLip = !g.selLip; validateSelection(); renderAll(); break;
-    case "ladder": {
-      const svc = btn.dataset.service, idx = Number(btn.dataset.index);
-      g.ladderPanel = (g.ladderPanel.service === svc && g.ladderPanel.index === idx)
-        ? { service: "", index: -1 } : { service: svc, index: idx };
-      renderGuests(); break;
+    case "range-toggle": {
+      /* 折疊展開不跳頁：記住按鈕位置，重繪後補回位移 */
+      const svc = btn.dataset.service;
+      const beforeTop = btn.getBoundingClientRect().top;
+      g.rangeOpen = g.rangeOpen || {};
+      g.rangeOpen[svc] = !g.rangeOpen[svc];
+      renderGuests();
+      const el = document.querySelector(
+        '[data-act="range-toggle"][data-id="' + g.id + '"][data-service="' + svc + '"]');
+      if (el) window.scrollBy(0, el.getBoundingClientRect().top - beforeTop);
+      break;
     }
     case "addon-open": g.addOnOpen = !g.addOnOpen; renderGuests(); break;
     case "addon":
