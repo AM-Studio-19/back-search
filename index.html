@@ -110,27 +110,43 @@
   .pills{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
   .pill{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:14px}
   .pill[aria-pressed="true"]{border-color:var(--pink-deep);background:var(--pink-soft);font-weight:600}
-  /* 補色區間直式清單（折疊）：預設只顯示目前區間一行 */
-  .range-list{display:grid;gap:7px;margin-top:8px}
+  /* C 合併版：補色項目卡內含目前區間小字，展開在卡片內看全部區間。
+     項目是「選的」（打勾大卡），區間是「看的」（卡內無框小字清單），層級分明。 */
+  .touchup-card{border:1.5px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+  .touchup-card.selected{border-color:var(--pink-deep);background:var(--pink-soft)}
+  .touchup-head{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    padding:12px 13px 4px}
+  .touchup-head .check-dot{flex:0 0 auto;width:24px;height:24px;border-radius:50%;
+    border:1.5px solid var(--pink-line);background:#fff;color:#fff;font-size:14px;
+    font-weight:700;line-height:21px;text-align:center}
+  .touchup-card.selected .check-dot{background:var(--pink-deep);border-color:var(--pink-deep)}
+  .touchup-head .t-main{flex:1;min-width:0}
+  .touchup-head .t-label{font-weight:600;font-size:16px}
+  .touchup-head .note{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+  .touchup-head .price{font-weight:600;white-space:nowrap;font-size:16px}
+  .touchup-current{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:2px 13px 11px 47px}
+  .touchup-current .cur-text{color:var(--pink-deep);font-size:13px;font-weight:600}
+  .range-toggle{color:var(--muted);font-size:13px;white-space:nowrap;padding:2px 0}
+  .range-toggle .chev{color:var(--pink-deep);font-weight:700;margin-left:3px}
+  .range-list{margin:0 13px;border-top:1px dashed var(--pink-line);padding:4px 0 2px}
   .range-row{display:flex;justify-content:space-between;align-items:center;gap:10px;
-    border:1.5px solid var(--line);border-radius:12px;padding:9px 13px;background:#fff}
+    padding:8px 8px;border-bottom:1px solid rgba(201,111,142,.14)}
+  .range-row:last-child{border-bottom:none}
   .range-row .r-main{min-width:0}
-  .range-row .r-label{font-weight:600;font-size:14.5px}
-  .range-row .r-dates{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}
-  .range-row .r-price{font-weight:600;white-space:nowrap;font-size:15px}
-  .range-row.current{background:var(--pink-soft);border-color:var(--pink-line)}
+  .range-row .r-label{font-weight:600;font-size:14px}
+  .range-row .r-dates{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+  .range-row .r-price{font-weight:600;white-space:nowrap;font-size:14.5px}
+  .range-row.current{background:rgba(255,255,255,.65);border-radius:10px}
   .range-row.current .r-label,.range-row.current .r-price{color:var(--pink-deep)}
-  .range-row.past{background:#faf5f0;color:var(--muted)}
+  .range-row.past{color:var(--muted)}
   .range-row.past .r-label{font-weight:400}
   .range-row.past .r-price{text-decoration:line-through;color:var(--muted);font-weight:400}
   .range-badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;
     font-weight:600;vertical-align:2px;margin-left:6px;white-space:nowrap}
   .range-badge.now{background:var(--pink-deep);color:#fff}
   .range-badge.past{background:var(--tea);color:var(--muted);font-weight:400}
-  .range-toggle{width:100%;border-radius:12px;padding:10px;background:var(--tea);
-    color:var(--ink);font-weight:600;font-size:14px;text-align:center}
-  .range-toggle .chev{color:var(--pink-deep);font-weight:700;margin-left:4px}
-  .future-note{font-size:12px;color:var(--muted);text-align:center;margin-top:7px}
+  .future-note{font-size:12px;color:var(--muted);text-align:center;padding:0 13px 11px}
   .reminder{background:#fdf3e3;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:8px}
 
   /* 月曆 */
@@ -293,7 +309,7 @@ function normalizeRanges(record) {
     else if (found.length === 1) {
       /* 「yyyy/MM/dd ~」為起始日（最後區間）；「~ yyyy/MM/dd」或只含截止日為結束日 */
       const raw = String(r.dateRange || "");
-      if (/\d{4}[/-]\d{1,2}[/-]\d{1,2}\s*[~～]\s*$/.test(raw)) {
+      if (/\d{4}[/-]\d{1,2}[/-]\d{1,2}\s*[~～]\s*(以上)?\s*$/.test(raw)) {
         start = parseDateStr(found[0]);
       } else {
         end = parseDateStr(found[0]);
@@ -677,31 +693,60 @@ function newGuestBody(g, r) {
   return html;
 }
 
-/* 補色區間直式清單（C 版折疊）：預設只顯示目前區間一行，
-   展開列全部區間（已過淡化＋刪除線、目前淺粉、未來標進入日期）。
+/* C 合併版：補色項目卡內含目前區間小字，展開在卡片內看全部區間清單。
    小字固定說明價格依據上次施作時間計算，避免客人誤以為漲價。 */
 const RANGE_LABELS = {
   "霧眉": ["6個月內", "6-8個月", "8-12個月", "一年以上"],
   "霧唇": ["6個月內", "一年內", "一年以上"]
 };
-function rangeListHtml(g, service, record) {
+/* 後端 ranges 第一筆可能是首次免費補色（price 0），標籤要跟著位移：
+   首次免費補色期限 → 6個月內（剩餘期限）→ 一年內 → 一年以上。
+   舊版標籤沒位移，免費被誤標 6個月內、最後出現「區間 4」。 */
+function rangeLabels(service, ranges) {
+  const base = RANGE_LABELS[service] || [];
+  const first = ranges && ranges[0];
+  const hasFree = !!first && (first.price === 0 || /免費/.test(first.raw || ""));
+  if (!hasFree) return base;
+  return ["首次免費補色期限", base[0] + "（剩餘期限）"].concat(base.slice(1));
+}
+function rangeDatesText(range) {
+  if (!range) return "";
+  if (range.start && range.end) return ymdLabel(range.start) + " ～ " + ymdLabel(range.end);
+  if (range.start) return ymdLabel(range.start) + " 起";
+  if (range.end) return ymdLabel(range.end) + " 前";
+  return "";
+}
+function touchupBlock(g, service, record, selected) {
+  const price = priceForRecord(record, sel.date);
+  const act = service === "霧眉" ? "old-brow" : "old-lip";
   const ranges = normalizeRanges(record);
   const prices = ranges.length ? ranges.map(function (x) { return x.price; })
     : (service === "霧眉" ? PRICES.ladderBrow : PRICES.ladderLip);
-  const labels = RANGE_LABELS[service] || [];
+  const labels = rangeLabels(service, ranges);
   const curIdx = currentRangeIndex(record);
   const today = todayStr();
   const amount = function (p) { return p === 0 ? "免費" : money(p); };
-  const note = '<div class="future-note">補色價格依據你上次施作的時間計算</div>';
+  const open = !!(g.rangeOpen && g.rangeOpen[service]);
+
+  /* 卡內目前區間小字 */
+  let curText = "";
+  if (curIdx >= 0) {
+    const cur = ranges[curIdx] || {};
+    const short = labels[curIdx] === "首次免費補色期限" ? "首次免費"
+      : String(labels[curIdx] || "目前區間").replace("（剩餘期限）", "");
+    curText = "目前 " + short +
+      (cur.end ? "・至 " + ymdLabel(cur.end)
+        : cur.start ? "・" + ymdLabel(cur.start) + " 起" : "");
+  } else {
+    curText = "目前區間・" + amount(priceForRecord(record, today));
+  }
+
   const rowHtml = function (i) {
     const range = ranges[i] || {};
     const isCurrent = i === curIdx;
     const isPast = !isCurrent && ((range.end && today > range.end) ||
       (curIdx >= 0 && i < curIdx));
-    let dates = "";
-    if (range.start && range.end) dates = ymdLabel(range.start) + " ～ " + ymdLabel(range.end);
-    else if (range.start) dates = ymdLabel(range.start) + " 起";
-    else if (range.end) dates = ymdLabel(range.end) + " 前";
+    const dates = rangeDatesText(range);
     const badge = isCurrent ? '<span class="range-badge now">目前</span>'
       : (isPast ? '<span class="range-badge past">已過</span>' : "");
     return '<div class="range-row' + (isCurrent ? " current" : "") +
@@ -711,34 +756,34 @@ function rangeListHtml(g, service, record) {
         (dates ? '<span class="r-dates">' + dates + '</span>' : "") +
       '</span><span class="r-price">' + amount(prices[i]) + '</span></div>';
   };
-  const open = !!(g.rangeOpen && g.rangeOpen[service]);
-  let html = '<div class="range-list" role="group" aria-label="' + service + '補色價格區間">';
+
+  let html = '<div class="touchup-card' + (selected ? " selected" : "") + '">' +
+    '<button type="button" class="touchup-head" data-act="' + act + '" data-id="' + g.id +
+      '" aria-pressed="' + !!selected + '">' +
+      '<span class="check-dot" aria-hidden="true">' + (selected ? "✓" : "") + '</span>' +
+      '<span class="t-main"><span class="t-label">' + service + '補色</span>' +
+      (record.lastDate
+        ? '<span class="note">上次施作 ' + esc(record.lastDate) +
+          (record.customerType === "首次" ? "・首次" : "") + '</span>'
+        : "") +
+      '</span><span class="price">' + (price === 0 ? "免費" : money(price)) + '</span>' +
+    '</button>' +
+    '<div class="touchup-current"><span class="cur-text">' + esc(curText) + '</span>' +
+      '<button type="button" class="range-toggle" data-act="range-toggle" data-id="' + g.id +
+        '" data-service="' + service + '" aria-expanded="' + open + '">' +
+        (open ? '收起區間<span class="chev" aria-hidden="true">⌃</span>'
+              : '全部區間<span class="chev" aria-hidden="true">⌄</span>') +
+      '</button></div>';
   if (open) {
-    prices.forEach(function (_, i) { html += rowHtml(i); });
-  } else if (curIdx >= 0) {
-    html += rowHtml(curIdx);
-  } else {
-    /* 無區間日期資料：只顯示目前價一行，不出現孤立數字列 */
-    html += '<div class="range-row current"><span class="r-main">' +
+    html += '<div class="range-list" role="group" aria-label="' + service + '補色價格區間">';
+    if (ranges.length) prices.forEach(function (_, i) { html += rowHtml(i); });
+    else html += '<div class="range-row current"><span class="r-main">' +
       '<span class="r-label">目前區間</span>' +
       '<span class="range-badge now">目前</span></span>' +
       '<span class="r-price">' + amount(priceForRecord(record, today)) + '</span></div>';
+    html += '</div>';
   }
-  html += '<button type="button" class="range-toggle" data-act="range-toggle" data-id="' + g.id +
-    '" data-service="' + service + '" aria-expanded="' + open + '">' +
-    (open ? '收起區間<span class="chev" aria-hidden="true">⌃</span>'
-          : '看全部區間<span class="chev" aria-hidden="true">⌄</span>') +
-    '</button></div>' + note;
-  return html;
-}
-
-function touchupBlock(g, service, record, selected) {
-  const price = priceForRecord(record, sel.date);
-  const act = service === "霧眉" ? "old-brow" : "old-lip";
-  let html = optBtn(act, g.id, null, selected, service + "補色",
-    price === 0 ? "免費" : money(price),
-    record.lastDate ? "上次施作 " + record.lastDate : "");
-  html += rangeListHtml(g, service, record);
+  html += '<div class="future-note">補色價格依據你上次施作的時間計算</div></div>';
   if (record.specialReminder) {
     html += '<div class="reminder">' + esc(record.specialReminder) + '</div>';
   }
