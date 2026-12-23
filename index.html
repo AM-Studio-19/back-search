@@ -104,6 +104,28 @@
   .link-btn{color:var(--pink-deep);font-size:13.5px;text-decoration:underline;text-underline-offset:3px}
   .remove-btn{color:var(--muted);font-size:13px;white-space:nowrap}
 
+  /* 加同行底部彈出選單（查到多位相關紀錄時） */
+  .sheet-overlay{position:fixed;inset:0;z-index:50;background:rgba(90,74,68,.38);
+    display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;
+    padding:10px 16px calc(14px + env(safe-area-inset-bottom));
+    box-shadow:0 -6px 24px rgba(90,74,68,.18);animation:sheet-up .22s ease-out;
+    max-height:86vh;overflow-y:auto}
+  @keyframes sheet-up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+  .sheet-grip{width:44px;height:5px;border-radius:999px;background:var(--pink-line);
+    margin:2px auto 12px}
+  .sheet h2{margin-bottom:2px}
+  .sheet .sheet-sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+  .sheet-opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;background:#fff;
+    margin-bottom:9px}
+  .sheet-opt .o-main{flex:1;min-width:0}
+  .sheet-opt .o-title{font-weight:600;font-size:15.5px}
+  .sheet-opt .o-note{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+  .sheet-opt .o-arrow{color:var(--muted);font-size:17px}
+  .sheet-cancel{display:block;width:100%;text-align:center;color:var(--muted);
+    padding:10px 0 2px;font-size:14.5px}
+
   /* 舊客查詢 */
   .search-row{display:flex;gap:8px}
   .search-row input{flex:1}
@@ -539,6 +561,8 @@ const $ = function (id) { return document.getElementById(id); };
 
 let guests = [], guestSeq = 0, expandedIds = new Set();
 let companionChoiceOpen = false;
+let companionSheetOpen = false; // 加同行底部彈出選單（查到多位相關紀錄時）
+let companionSheetScrollY = 0;  // 開選單前的捲動位置，選完補回不跳頁
 let slotsOnly = false; // 只看空檔（不查詢、不顯示個人價格）
 let slotsMap = {}, slotsState = "loading"; // loading | ok | error
 let sel = { date: "", time: "", location: "" };
@@ -565,8 +589,71 @@ function addGuest(type) {
   guests.push(g);
   expandedIds.add(g.id); // 不收起第一位，避免畫面高度驟變跳動
   companionChoiceOpen = false;
+  companionSheetOpen = false;
   validateSelection();
   renderAll();
+}
+/* 一起查到的其他相關紀錄：資料括弧同名方便搜尋，可能是代約或曾同行，
+   不一定同電話。姓名只顯示本人（displayName 已去掉括弧），不顯示代約字樣。 */
+function relatedPersons() {
+  const first = guests[0];
+  if (!first || first.type !== "old" || !first.persons || first.persons.length < 2)
+    return [];
+  return first.persons.filter(function (p) { return p.key !== first.personKey; });
+}
+function relatedPriceText(p) {
+  const parts = [];
+  if (p.brow) parts.push("霧眉補色 " +
+    (priceForRecord(p.brow, sel.date) === 0 ? "免費" : money(priceForRecord(p.brow, sel.date))));
+  if (p.lip) parts.push("霧唇補色 " +
+    (priceForRecord(p.lip, sel.date) === 0 ? "免費" : money(priceForRecord(p.lip, sel.date))));
+  return parts.join("・");
+}
+/* 直接選一起查到的另一位：帶入第 2 位舊客卡，補色項目預設勾選。
+   persons 只放本人一位，避免第 2 位卡片又切回第 1 位造成重複；
+   搜尋框仍在上方，可再改查其他人。 */
+function addRelatedGuest(p) {
+  const g = newGuest("old");
+  g.query = p.name;
+  g.persons = [p];
+  guests.push(g);
+  expandedIds.add(g.id);
+  companionChoiceOpen = false;
+  companionSheetOpen = false;
+  selectPerson(g, p);
+  validateSelection();
+  renderAll();
+  window.scrollTo(0, companionSheetScrollY); // 選完回到原位置，不跳頁
+}
+function companionSheetHtml() {
+  const related = relatedPersons();
+  let html = '<div class="sheet-overlay" data-act="companion-sheet-backdrop">' +
+    '<div class="sheet" role="dialog" aria-modal="true" aria-label="第二位同行者是？">' +
+    '<div class="sheet-grip" aria-hidden="true"></div>' +
+    '<h2>第二位同行者是？</h2>' +
+    '<p class="sheet-sub">一起查到的另一位，可直接選</p>';
+  related.forEach(function (p) {
+    html += '<button type="button" class="sheet-opt" data-act="companion-related"' +
+      ' data-key="' + esc(p.key) + '">' +
+      '<span class="o-main"><span class="o-title">' + esc(p.name) +
+        (p.phone ? '・' + esc(String(p.phone).slice(-3)) : '') + '</span>' +
+        '<span class="o-note">相關紀錄' +
+          (relatedPriceText(p) ? '・' + esc(relatedPriceText(p)) : '') + '</span></span>' +
+      '<span class="tag tag-pink">直接選</span>' +
+      '<span class="o-arrow" aria-hidden="true">›</span></button>';
+  });
+  html += '<button type="button" class="sheet-opt" data-act="companion" data-type="old">' +
+      '<span class="o-main"><span class="o-title">查詢其他舊客</span>' +
+      '<span class="o-note">輸入姓名或電話查詢</span></span>' +
+      '<span class="o-arrow" aria-hidden="true">›</span></button>' +
+    '<button type="button" class="sheet-opt" data-act="companion" data-type="new">' +
+      '<span class="o-main"><span class="o-title">新客同行</span>' +
+      '<span class="o-note">第一次來，選新客項目</span></span>' +
+      '<span class="tag tag-on">兩人同行 -200</span>' +
+      '<span class="o-arrow" aria-hidden="true">›</span></button>' +
+    '<button type="button" class="sheet-cancel" data-act="companion-sheet-cancel">取消</button>' +
+    '</div></div>';
+  return html;
 }
 /* 捲動錨定：重繪前記住被點區塊位置，重繪後補回位移，頁面不跳 */
 function anchoredRender(anchorBtn, fn) {
@@ -625,6 +712,7 @@ function topSwitchHtml() {
 }
 function renderGuests() {
   const app = $("app");
+  if (!companionSheetOpen) document.body.style.overflow = "";
   if (!guests.length && !slotsOnly) {
     app.innerHTML =
       '<div class="identity">' +
@@ -684,7 +772,10 @@ function renderGuests() {
   }
   html += '<div style="text-align:center;margin-bottom:14px">' +
     '<button type="button" class="remove-btn" data-act="reset">重新開始</button></div>';
+  if (companionSheetOpen && guests.length < 2 && relatedPersons().length)
+    html += companionSheetHtml();
   app.innerHTML = html;
+  document.body.style.overflow = companionSheetOpen ? "hidden" : "";
 }
 
 function tagsHtml(tags) {
@@ -1186,16 +1277,48 @@ document.addEventListener("click", function (e) {
       if (fromSlots) scrollToGuestCard();
       break;
     }
-    case "companion-open": anchoredRender(btn, function () { companionChoiceOpen = true; renderGuests(); }); break;
-    case "companion-cancel": anchoredRender(btn.closest("[data-anchor]") || btn, function () { companionChoiceOpen = false; renderGuests(); }); break;
-    case "companion": anchoredRender(btn.closest("[data-anchor]") || btn, function () { addGuest(btn.dataset.type); }); break;
+    case "companion-open":
+      if (relatedPersons().length) {
+        /* 查到多位相關紀錄：跳底部彈出選單，可直接選另一位 */
+        companionSheetScrollY = window.scrollY;
+        companionSheetOpen = true;
+        renderGuests();
+      } else {
+        /* 只查到一位（或新客）：維持現行加同行選新/舊流程 */
+        anchoredRender(btn, function () { companionChoiceOpen = true; renderGuests(); });
+      }
+      break;
+    case "companion-sheet-cancel":
+      companionSheetOpen = false; renderGuests();
+      window.scrollTo(0, companionSheetScrollY);
+      break;
+    case "companion-sheet-backdrop":
+      if (e.target === btn) {
+        companionSheetOpen = false; renderGuests();
+        window.scrollTo(0, companionSheetScrollY);
+      }
+      break;
+    case "companion-related": {
+      const p = relatedPersons().find(function (x) { return x.key === btn.dataset.key; });
+      if (p) addRelatedGuest(p);
+      break;
+    }
+    case "companion":
+      if (companionSheetOpen) {
+        addGuest(btn.dataset.type);
+        window.scrollTo(0, companionSheetScrollY); // 選完回到原位置，不跳頁
+      } else {
+        anchoredRender(btn.closest("[data-anchor]") || btn, function () { addGuest(btn.dataset.type); });
+      }
+      break;
     case "expand": if (expandedIds.has(id)) expandedIds.delete(id); else expandedIds.add(id); renderGuests(); break;
     case "remove":
       guests = guests.filter(function (x) { return x.id !== id; });
       expandedIds.delete(id);
       validateSelection(); renderAll(); break;
     case "reset":
-      guests = []; expandedIds.clear(); companionChoiceOpen = false; slotsOnly = false;
+      guests = []; expandedIds.clear(); companionChoiceOpen = false;
+      companionSheetOpen = false; slotsOnly = false;
       sel = { date: "", time: "", location: "" }; priceExpandDate = "";
       renderAll(); break;
     case "new-brow": g.brow = !g.brow; validateSelection(); renderAll(); break;
@@ -1300,6 +1423,10 @@ document.addEventListener("change", function (e) {
   handleAdminChange(e);
 });
 document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && companionSheetOpen) {
+    companionSheetOpen = false; renderGuests();
+    window.scrollTo(0, companionSheetScrollY);
+  }
   if (e.key === "Enter" && e.target.id && e.target.id.indexOf("query-") === 0) {
     const g = guestById(Number(e.target.id.slice(6)));
     if (g) searchOld(g);
