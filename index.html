@@ -330,6 +330,54 @@ function timeToMin(t) {
   return p[0] * 60 + (p[1] || 0);
 }
 
+/* 表格每一列是一次來店紀錄：同一人會有多列（第一次首次、之後補色非首次）。
+   電話在表格可能存成數字遺失開頭 0（9 碼）或文字（10 碼），
+   合併前先正規化，否則同一人會被拆成多位。
+   代約括弧不同人：displayName（施作本人）不同，不會誤合併；
+   同名但電話不同（兩邊都有電話）視為不同人分開顯示。 */
+function normalizePhoneKey(v) {
+  let s = String(v == null ? "" : v).replace(/\D/g, "");
+  if (s.indexOf("886") === 0 && s.length > 9) s = s.slice(3);
+  return s.replace(/^0+/, "");
+}
+function displayPhone(v) {
+  const key = normalizePhoneKey(v);
+  if (!key) return "";
+  return key.length === 9 ? "0" + key : String(v).trim();
+}
+/* 同人同項目多列：有非首次紀錄就以最後一次非首次為準（不再首次免費），
+   只有首次紀錄才保留首次（首次免費期限）。 */
+function pickLatestRecord(existing, rec) {
+  if (!existing) return rec;
+  const exNonFirst = String(existing.customerType || "").trim() !== "首次";
+  const recNonFirst = String(rec.customerType || "").trim() !== "首次";
+  if (exNonFirst !== recNonFirst) return recNonFirst ? rec : existing;
+  return parseDateStr(rec.lastDate) >= parseDateStr(existing.lastDate) ? rec : existing;
+}
+function groupPersons(records) {
+  const persons = [];
+  (records || []).forEach(function (rec) {
+    const name = displayName(rec.name);
+    const phoneKey = normalizePhoneKey(rec.phone);
+    let p = persons.find(function (x) {
+      return x.name === name && phoneKey && x.phoneKey === phoneKey;
+    }) || persons.find(function (x) {
+      return x.name === name && (!x.phoneKey || !phoneKey);
+    });
+    if (!p) {
+      p = { key: "", name: name, phone: "", phoneKey: "", brow: null, lip: null };
+      persons.push(p);
+    }
+    if (phoneKey && !p.phoneKey) p.phoneKey = phoneKey;
+    const phone = displayPhone(rec.phone);
+    if (phone && phone.length >= String(p.phone || "").length) p.phone = phone;
+    p.key = name + "|" + p.phoneKey;
+    if (rec.service === "霧眉") p.brow = pickLatestRecord(p.brow, rec);
+    else if (rec.service === "霧唇") p.lip = pickLatestRecord(p.lip, rec);
+  });
+  return persons;
+}
+
 /* 解析 touchUpRanges：dateRange 可能為「yyyy/MM/dd ~ yyyy/MM/dd」或只含截止日。
    回傳 [{start:"yyyy-MM-dd"|"", end:"yyyy-MM-dd"|"", price, raw}] */
 function normalizeRanges(record) {
@@ -550,6 +598,7 @@ function buildMessage(guests, sel) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { GAS_API_URL, LINE_URL, CONFIG, PRICES, displayName, money,
     todayStr, parseDateStr, normalizeRanges, priceForRecord, currentRangeIndex,
+    normalizePhoneKey, displayPhone, pickLatestRecord, groupPersons,
     calcGuest, calcTotal, filterTimes, buildMessage };
 }
 /* === PURE-LOGIC-END === */
@@ -1050,20 +1099,13 @@ async function searchOld(g) {
       g.searchError = "查無紀錄，請確認姓名或電話";
       g.searching = false; renderGuests(); window.scrollTo(0, keepY); return;
     }
-    const persons = [];
-    data.data.forEach(function (rec) {
-      const name = displayName(rec.name);
-      const key = name + "|" + (rec.phone || "");
-      let p = persons.find(function (x) { return x.key === key; });
-      if (!p) { p = { key: key, name: name, phone: rec.phone || "", brow: null, lip: null };
-                persons.push(p); }
-      if (rec.service === "霧眉") p.brow = rec;
-      else if (rec.service === "霧唇") p.lip = rec;
-    });
+    /* 同一人多列（首次＋之後非首次補色）合併為一位，
+       每項目取最後一次非首次；相關紀錄不同人仍分開 */
+    const persons = groupPersons(data.data);
     g.persons = persons;
-    const qDigits = q.replace(/\D/g, "");
+    const qPhoneKey = normalizePhoneKey(q);
     const exact = persons.find(function (p) {
-      return p.name === q || (qDigits && String(p.phone).replace(/\D/g, "") === qDigits);
+      return p.name === q || (qPhoneKey && p.phoneKey === qPhoneKey);
     });
     selectPerson(g, exact || persons[0]);
   } catch (e) {

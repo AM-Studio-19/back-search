@@ -392,16 +392,27 @@ function searchCustomer(query) {
     // 排序：最新的日期在上面
     results.sort((a, b) => b.rawLastDate.getTime() - a.rawLastDate.getTime());
 
-    // 移除重複 (同姓名+同電話+同項目，只留最新的)
-    const uniqueResults = [];
-    const seenKeys = new Set();
+    // 同一人多列合併：表格每列是一次來店（第一次首次、之後補色非首次）。
+    // 電話可能存成數字遺失開頭 0，key 要先正規化，否則同一人拆成多筆。
+    // 施作本人取括弧前姓名；代約相關紀錄不同人姓名不同，不會誤合併。
+    // 同人同項目：有非首次就留最後一次非首次（不再首次免費），
+    // 只有首次才留首次（首次免費期限）。
+    const byKey = new Map();
     results.forEach(r => {
-      const uniqueKey = `${r.name}-${r.phone}-${r.service}`;
-      if (!seenKeys.has(uniqueKey)) {
-        uniqueResults.push(r);
-        seenKeys.add(uniqueKey);
+      const personName = String(r.name || "").split("（")[0].split("(")[0].trim();
+      const uniqueKey = `${personName}-${normalizePhone(r.phone)}-${r.service}`;
+      const existing = byKey.get(uniqueKey);
+      if (!existing) { byKey.set(uniqueKey, r); return; }
+      const exNonFirst = existing.customerType !== "首次";
+      const rNonFirst = r.customerType !== "首次";
+      if (exNonFirst !== rNonFirst) {
+        if (rNonFirst) byKey.set(uniqueKey, r);
+      } else if (r.rawLastDate.getTime() > existing.rawLastDate.getTime()) {
+        byKey.set(uniqueKey, r);
       }
     });
+    const uniqueResults = Array.from(byKey.values())
+      .sort((a, b) => b.rawLastDate.getTime() - a.rawLastDate.getTime());
 
     // 整理回傳資料
     const finalData = uniqueResults.map(r => {
